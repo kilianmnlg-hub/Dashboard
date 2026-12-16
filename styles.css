@@ -1180,6 +1180,13 @@ svg.links line.lit { stroke-width: 1.6; }
 .shop .pr { font-family: 'Press Start 2P', 'IBM Plex Mono', monospace; font-size: var(--fs-8); color: var(--s-gold); background: none; border: 2px solid var(--s-line); border-radius: var(--r); padding: 3px 5px; cursor: pointer; white-space: nowrap; }
 .shop .pr:hover { border-color: var(--s-gold); }
 .shop .pr.unk { color: var(--s-muted); border-style: dashed; }
+/* Handy: Tippflaeche von Haken, Preis-Knopf und kleinen Textlinks mindestens 24 px, ohne dass sich am Aussehen etwas aendert */
+@media (pointer: coarse) {
+  .shop .shop-row input[type=checkbox], .shop .shop-row .pr, .link-button-inline { position: relative; }
+  .shop .shop-row input[type=checkbox]::before { content: ""; position: absolute; inset: -5px; }
+  .shop .shop-row .pr::after { content: ""; position: absolute; inset: -4px -2px; }
+  .link-button-inline::after { content: ""; position: absolute; inset: -7px -3px; }
+}
 .shop .prin { width: 70px; background: var(--s-panel2); border: 2px solid var(--s-gold); border-radius: var(--r); color: var(--s-fg); font: inherit; font-size: var(--fs-14); padding: 2px 5px; }
 .shop .slot .pp { font-family: 'Press Start 2P', 'IBM Plex Mono', monospace; font-size: var(--fs-8); color: var(--s-gold); }
 .shop .dish-price { font-family: 'Press Start 2P', 'IBM Plex Mono', monospace; font-size: var(--fs-8); color: var(--s-gold); white-space: nowrap; }

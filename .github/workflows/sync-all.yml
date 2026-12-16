@@ -50,17 +50,17 @@ jobs:
     if: needs.gate.outputs.ok == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       # Die Daten liegen im PRIVATEN Repo (dashboard-privat), nicht hier. Der Zugriff kommt aus dem Secret PRIVATE_DATA_TOKEN
       # (fine-grained Token, nur dieses eine Repo, Contents: Read and write). Die Skripte arbeiten dort ueber DATA_DIR.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           repository: ${{ github.repository_owner }}/dashboard-privat
           token: ${{ secrets.PRIVATE_DATA_TOKEN }}
           path: private
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
-          node-version: "20"
+          node-version: "24"
       # Zeittracker: im Dashboard erfasste Zeiten nach Notion schreiben (und dort geloeschte in den Papierkorb), BEVOR
       # der Daten-Sync unten alles wieder einliest. Scheitert das (z.B. fehlende Schreibrechte der Notion-Integration),
       # laeuft der normale Sync trotzdem weiter.

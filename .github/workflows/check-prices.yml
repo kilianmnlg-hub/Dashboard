@@ -21,6 +21,11 @@ on:
         required: false
         default: ""
         type: string
+      auto:
+        description: "1 = vom Zeitplan des Workers gestartet (wie ein geplanter Lauf)"
+        required: false
+        default: ""
+        type: string
 
 # Nie gleichzeitig mit dem Sync (beide schreiben data.js; der Sync läuft bis zu einer Viertelstunde, ein Zusammentreffen würde sein Speichern stören). Die Gruppe ist dieselbe wie beim Sync.
 concurrency:
@@ -53,24 +58,24 @@ jobs:
     if: needs.gate.outputs.ok == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       # Die Daten liegen im PRIVATEN Repo (dashboard-privat), nicht hier. Der Zugriff kommt aus dem Secret PRIVATE_DATA_TOKEN
       # (fine-grained Token, nur dieses eine Repo, Contents: Read and write). Die Skripte arbeiten dort ueber DATA_DIR.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           repository: ${{ github.repository_owner }}/dashboard-privat
           token: ${{ secrets.PRIVATE_DATA_TOKEN }}
           path: private
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
-          node-version: "20"
+          node-version: "24"
       - name: Preis-Check kontrollieren und ggf. speichern
         env:
           SYNC_ONLY: prices
           DATA_DIR: private
-          # Auf Knopfdruck (und von Hand) mehr Lots je Lauf und immer speichern, im Zeitplan weniger
-          BRICKLINK_PRICE_SWEEP_RUN: ${{ github.event_name == 'workflow_dispatch' && '150' || '60' }}
-          BRICKLINK_PRICE_FORCE: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
+          # Auf Knopfdruck (und von Hand) mehr Lots je Lauf und immer speichern, im Zeitplan (GitHub oder Worker mit auto=1) weniger
+          BRICKLINK_PRICE_SWEEP_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.auto != '1' && '150' || '60' }}
+          BRICKLINK_PRICE_FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.auto != '1' && '1' || '' }}
           BRICKLINK_CONSUMER_KEY: ${{ secrets.BRICKLINK_CONSUMER_KEY }}
           BRICKLINK_CONSUMER_SECRET: ${{ secrets.BRICKLINK_CONSUMER_SECRET }}
           BRICKLINK_TOKEN_VALUE: ${{ secrets.BRICKLINK_TOKEN_VALUE }}

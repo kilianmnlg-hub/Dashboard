@@ -20,15 +20,15 @@ jobs:
   prices:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
         with:
           repository: ${{ github.repository_owner }}/dashboard-privat
           token: ${{ secrets.PRIVATE_DATA_TOKEN }}
           path: private
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
-          node-version: "20"
+          node-version: "24"
       - run: node scripts/lego-prices.mjs
         env:
           DATA_DIR: private

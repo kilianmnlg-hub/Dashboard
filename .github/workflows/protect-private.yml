@@ -40,11 +40,12 @@ jobs:
     if: needs.gate.outputs.ok == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
         with:
           repository: ${{ github.repository_owner }}/dashboard-privat
           token: ${{ secrets.PRIVATE_DATA_TOKEN }}
           path: private
-          fetch-depth: 80
-      - run: python3 scripts/protect-sync-data.py private 45
+          fetch-depth: 600
+      # 3 Tage zurueck: GitHub startet diesen Zeitplan oft Stunden zu spaet; Schreibzugriffe mehrfach zu pruefen schadet nicht
+      - run: python3 scripts/protect-sync-data.py private 4320

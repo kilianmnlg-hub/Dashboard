@@ -1615,7 +1615,8 @@
   // Longform-Videos aus dem Upload-Rhythmus des Kanals, Bricklink-Teile aus den Teilen je Woche des Lagers (Ø der letzten vier vollen Wochen,
   // dieselbe Rechnung wie das Wochenziel im Shop-Radar, ohne Verkaeufe). Ohne Messwerte gibt es nur die Zeile "noetig".
   const PACE_WINDOW_DAYS = 28;
-  const BIZ_BY_VIDEO_GOAL = { "bricks-longform-2026": "bricksOnTheFloor", "brainwalkers-longform-2026": "brainwalkers" };
+  // Longform-Jahresziele ("bricks-longform-<Jahr>", "brainwalkers-longform-<Jahr>") gehoeren zum jeweiligen Kanal
+  const videoGoalBiz = (id) => (/^bricks-longform-\d{4}$/.test(id) ? "bricksOnTheFloor" : /^brainwalkers-longform-\d{4}$/.test(id) ? "brainwalkers" : null);
   // Ziele, deren Tempo pro Woche angezeigt wird (wie im Shop-Radar und bei den Videos), alle anderen pro Tag
   const WEEKLY_PACE_GOALS = new Set(["bricklink-parts"]);
   // Bricklink-Teile: die Rechnung des Wochenziels aus dem Shop-Radar (Schnitt, Wochenziel), damit Karte und Radar dieselben Zahlen zeigen; sonst null
@@ -1634,7 +1635,7 @@
     }
     const plan = shopPlanFor(goal);
     if (plan && plan.avg4 !== null) return plan.avg4 / 7;
-    const biz = data.business?.[BIZ_BY_VIDEO_GOAL[goal.id]];
+    const biz = data.business?.[videoGoalBiz(goal.id)];
     if (biz?.uploadRhythmDays) return 1 / biz.uploadRhythmDays;
     return null;
   }
@@ -2679,6 +2680,15 @@
   // zurueckgeschrieben statt versehentlich geloescht.
   let remoteShoppingRaw = null;
 
+  // data.js frisch aus dem privaten Repo (nur als Daten gelesen); null ohne Token oder Zugriff
+  async function readFreshData() {
+    const { owner, repo } = dataRepoOf();
+    const token = localStorage.getItem("dashboard-gh-token");
+    if (!owner || !repo || !token) return null;
+    const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/data.js`, { headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github.raw+json" }, cache: "no-store" });
+    return res.ok ? window.PrivateData.parse(await res.text()) : null;
+  }
+
   // Zeittracker (timetracker.js): ersetzt die frühere Zeit-Balance. Laufende Timer und im Dashboard erfasste Einträge
   // liegen nur in der Cloud (Feld "timetracker" in sync-data.json), die Historie kommt aus Notion (data.timeTracker.entries).
   const timeTrackerBoard = window.createTimeTracker
@@ -2688,7 +2698,8 @@
         newId,
         notionEntries: data.timeTracker?.entries,
         notionAt: data.meta?.lastSyncedAt,
-        refresh: () => fetchRemoteSyncData()
+        refresh: () => fetchRemoteSyncData(),
+        freshData: () => readFreshData()
       })
     : null;
   let remoteTimeTrackerRaw = null;
@@ -2799,12 +2810,11 @@
     if (!owner || !repo || !token) throw new Error("GitHub-Token fehlt");
     const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/data.js`, { headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github.raw+json" }, cache: "no-store" });
     if (!res.ok) throw new Error(`Die Daten konnten nicht neu geladen werden (Status ${res.status})`);
-    const box = {};
-    new Function("window", "module", await res.text())(box); // data.js legt sich in window.DASHBOARD_DATA ab
-    const prices = box.DASHBOARD_DATA && box.DASHBOARD_DATA.bricklinkPrices;
+    const fresh = window.PrivateData.parse(await res.text()); // nur lesen, nie ausfuehren (private.js)
+    const prices = fresh && fresh.bricklinkPrices;
     if (!prices || typeof prices !== "object") throw new Error("Der Preis-Check fehlt in den geladenen Daten");
     // dazu das Lager mit dem Rabattvorschlag (die Kontrolle rechnet ihn ebenfalls neu)
-    return { prices, inventory: box.DASHBOARD_DATA.bricklinkInventory || null, discounts: box.DASHBOARD_DATA.bricklinkDiscounts || null };
+    return { prices, inventory: fresh.bricklinkInventory || null, discounts: fresh.bricklinkDiscounts || null };
   }
   async function runPriceCheck() {
     const cfg = getGithubConfig();
@@ -4140,7 +4150,7 @@
             return `<li class="todo-item">
               <span class="calendar-event-time">${timeLabel}</span>
               <span>${title}</span>
-              ${ev.htmlLink ? `<a class="link-button-inline" href="${ev.htmlLink}" target="_blank" rel="noopener">Öffnen</a>` : ""}
+              ${/^https:\/\//.test(ev.htmlLink || "") ? `<a class="link-button-inline" href="${escapeHtml(ev.htmlLink)}" target="_blank" rel="noopener">Öffnen</a>` : ""}
             </li>`;
           })
           .join("")

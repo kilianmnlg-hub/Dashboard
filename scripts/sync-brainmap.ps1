@@ -161,7 +161,7 @@ $areasJson = ($areas | ForEach-Object {
 
 $notesJson = if ($notes.Count -gt 0) {
   ($notes | ForEach-Object {
-    "    { `"date`": `"$($_.date)`", `"category`": `"$(ToJsonString $_.category)`", `"text`": `"$(ToJsonString $_.text)`" }"
+    "    { `"date`": `"$(ToJsonString $_.date)`", `"category`": `"$(ToJsonString $_.category)`", `"text`": `"$(ToJsonString $_.text)`" }"
   }) -join ",`n"
 } else { $null }
 

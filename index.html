@@ -2,16 +2,19 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8" />
+<!-- Schutz gegen eingeschleusten Code: nur eigene Dateien und die wenigen Dienste, die das Dashboard wirklich nutzt (Freisteller-Bibliothek von jsDelivr, Modelle von Hugging Face und
+     IMG.LY, Google-Kalender). Neue Dienste muessen hier eingetragen werden, sonst blockiert sie der Browser. Skripte nur aus Dateien, nie direkt in dieser Seite. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://accounts.google.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://accounts.google.com; img-src 'self' data: blob: https://img.bricklink.com; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob: https://api.github.com https://*.workers.dev https://api.open-meteo.com https://www.googleapis.com https://accounts.google.com https://img.bricklink.com https://cdn.jsdelivr.net https://staticimgly.com https://huggingface.co https://*.hf.co https://*.huggingface.co; frame-src 'self' https://calendar.google.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Kilian – Dashboard</title>
 <meta name="description" content="Persönliches Dashboard: Aufgaben, Gewohnheiten, Ziele, Business-Zahlen, Zeittracker, Einkauf und Training auf einen Blick." />
 <meta name="color-scheme" content="dark light" />
-<link rel="stylesheet" href="styles.css?v=20261127a" />
-<link rel="stylesheet" href="outfit.css?v=20261127a" />
-<link rel="stylesheet" href="lego.css?v=20261127a" />
-<link rel="stylesheet" href="uploadcal.css?v=20261127a" />
-<link rel="stylesheet" href="push.css?v=20261127a" />
-<link rel="manifest" href="manifest.webmanifest?v=20261127a" />
+<link rel="stylesheet" href="styles.css?v=20261216a" />
+<link rel="stylesheet" href="outfit.css?v=20261216a" />
+<link rel="stylesheet" href="lego.css?v=20261216a" />
+<link rel="stylesheet" href="uploadcal.css?v=20261216a" />
+<link rel="stylesheet" href="push.css?v=20261216a" />
+<link rel="manifest" href="manifest.webmanifest?v=20261216a" />
 <link rel="icon" href="icon-64.png" type="image/png" sizes="64x64" />
 <link rel="apple-touch-icon" href="icon-200.png" />
 <meta name="theme-color" content="#14120F" />
@@ -448,42 +451,35 @@
   <p>Stand: <span id="footerUpdated"></span></p>
 </footer>
 
-<script src="private.js?v=20261127a"></script>
-<script src="quotes.js?v=20261127a"></script>
-<script src="xp.js?v=20261127a"></script>
-<script src="shopping.js?v=20261127a"></script>
-<script src="timetracker.js?v=20261127a"></script>
-<script src="inbox.js?v=20261127a"></script>
-<script src="msgseen.js?v=20261127a"></script>
-<script src="community.js?v=20261127a"></script>
-<script src="coop.js?v=20261127a"></script>
-<script src="uploadcal.js?v=20261127a"></script>
-<script src="shopradar.js?v=20261127a"></script>
-<script src="afterupload.js?v=20261127a"></script>
-<script src="room.js?v=20261127a"></script>
-<script src="palette.js?v=20261127a"></script>
-<script src="training.js?v=20261127a"></script>
-<script src="scenery.js?v=20261127a"></script>
-<script src="guests-data.js?v=20261127a"></script>
-<script src="guests.js?v=20261127a"></script>
-<script src="outfit-core.js?v=20261127a"></script>
-<script src="outfit-photo.js?v=20261127a"></script>
-<script src="outfit-collage.js?v=20261127a"></script>
-<script src="outfit-inspo.js?v=20261127a"></script>
-<script src="outfit-gen.js?v=20261127a"></script>
-<script src="outfit-genui.js?v=20261127a"></script>
-<script src="outfit-ui.js?v=20261127a"></script>
-<script src="lego.js?v=20261127a"></script>
-<script src="push.js?v=20261127a"></script>
-<script src="fold.js?v=20261127a"></script>
-<script src="totop.js?v=20261127a"></script>
-<script>
-/* script.js startet erst, wenn die privaten Daten (data.js aus dem privaten Repo) geladen sind, siehe private.js */
-(function () {
-  var P = window.PrivateData;
-  function go() { var s = document.createElement("script"); s.src = "script.js?v=20261127a"; document.body.appendChild(s); }
-  if (P && P.ready) P.ready.then(function () { if (P.ok) go(); }); else go();
-})();
-</script>
+<script src="private.js?v=20261216a"></script>
+<script src="quotes.js?v=20261216a"></script>
+<script src="xp.js?v=20261216a"></script>
+<script src="shopping.js?v=20261216a"></script>
+<script src="timetracker.js?v=20261216a"></script>
+<script src="inbox.js?v=20261216a"></script>
+<script src="msgseen.js?v=20261216a"></script>
+<script src="community.js?v=20261216a"></script>
+<script src="coop.js?v=20261216a"></script>
+<script src="uploadcal.js?v=20261216a"></script>
+<script src="shopradar.js?v=20261216a"></script>
+<script src="afterupload.js?v=20261216a"></script>
+<script src="room.js?v=20261216a"></script>
+<script src="palette.js?v=20261216a"></script>
+<script src="training.js?v=20261216a"></script>
+<script src="scenery.js?v=20261216a"></script>
+<script src="guests-data.js?v=20261216a"></script>
+<script src="guests.js?v=20261216a"></script>
+<script src="outfit-core.js?v=20261216a"></script>
+<script src="outfit-photo.js?v=20261216a"></script>
+<script src="outfit-collage.js?v=20261216a"></script>
+<script src="outfit-inspo.js?v=20261216a"></script>
+<script src="outfit-gen.js?v=20261216a"></script>
+<script src="outfit-genui.js?v=20261216a"></script>
+<script src="outfit-ui.js?v=20261216a"></script>
+<script src="lego.js?v=20261216a"></script>
+<script src="push.js?v=20261216a"></script>
+<script src="fold.js?v=20261216a"></script>
+<script src="totop.js?v=20261216a"></script>
+<script src="boot.js?v=20261216a" data-main="script.js?v=20261216a"></script>
 </body>
 </html>

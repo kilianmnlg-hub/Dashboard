@@ -19,11 +19,13 @@ als PWA ("Zum Homescreen hinzufügen"). Keine Frameworks, kein Build-Schritt.
   - `tiktok.mjs` — TikTok-Follower (@bricksonthefloor) per Profilseiten-Scrape
   - `bricklink.mjs` — offene Bricklink-Bestellungen (Versand-Alarm) + Umsatz pro Woche
     und pro Monat (Umsatz-Trend-Charts)
-- `.github/workflows/sync-all.yml` — automatischer Sync jeden Tag um 08:00 Uhr
+- `.github/workflows/sync-all.yml` — automatischer Sync jeden Morgen kurz vor 8 Uhr (vom Push-Worker gestartet, GitHub-Zeitplan als Rückfall)
   (plus manuell auslösbar über den Sync-Button im Dashboard oder den Actions-Tab)
 - `.github/workflows/protect-private.yml`, `scripts/protect-sync-data.py` — Schutz gegen überschreibende Geräte, arbeitet im privaten Repo (siehe Abschnitt "Schutz gegen überschreibende Geräte")
 - `.github/workflows/check-uploads.yml` — stündlicher Schnellcheck auf neue YouTube-Videos (schreibt `data.js` nur, wenn eines dazugekommen ist), siehe Abschnitt "After-Upload-Checkliste"
 - `.github/workflows/check-prices.yml` — regelmäßige Kontrolle des Preis-Checks alle 2 Stunden und auf Knopfdruck (schreibt `data.js` nur bei einer Änderung), siehe Abschnitt "Shop-Radar"
+- `boot.js` — startet `script.js`, sobald die privaten Daten geladen sind (eigene Datei, damit `index.html` keine eingebetteten Skripte braucht)
+- `scripts/lib/datafile.mjs` — liest `data.js` als Daten (JSON), ohne sie auszuführen
 - `scripts/lib/uploads.mjs` — Vergleich der abgerufenen Videos mit dem letzten Stand (welches Video ist neu?), ohne Node-Abhängigkeiten
 - `manifest.webmanifest`, `icon-*.png`, `sw.js` — machen das Dashboard als PWA installierbar
 - `scenery.js` — Pixel-Dschungel: das animierte Pixelbild hinter der Brain-Karte (und als Streifen über einigen Bereichen) mit den Easter Eggs (siehe Abschnitt "Pixel-Dschungel")
@@ -78,6 +80,10 @@ danach alle Cloud-Dateien (Habits, Sync, Training); `private.js` trägt dafür `
 `dashboard-privat`, Permission *Contents: Read and write*. Die Workflows selbst haben im öffentlichen Repo nur `contents: read`.
 Die geplanten Workflows (`sync-all`, `check-uploads`, `protect-private`) prüfen zuerst, ob dieses Secret gesetzt ist. Fehlt es (zum Beispiel nach dem Neuanlegen des Repos),
 überspringen sie ihren Lauf mit einer Warnung im Protokoll, statt jedes Mal mit einer Fehlermail zu scheitern. Ein abgelaufener oder falscher Token scheitert weiterhin laut.
+
+**Absicherung:** `data.js` wird nur als Daten gelesen (JSON zwischen `DASHBOARD_DATA =` und `};`), nie als Programm ausgeführt: im Dashboard (`private.js`), im Sync (`scripts/lib/datafile.mjs`) und
+im Worker. `index.html` hat eine Schutzrichtlinie (Content-Security-Policy): Skripte nur aus eigenen Dateien, jsDelivr (Freisteller) und Google (Kalender), Verbindungen nur zu den genutzten
+Diensten, keine eingebetteten Skripte. Wer einen neuen Dienst einbaut, muss ihn dort eintragen, sonst blockiert ihn der Browser.
 
 **Cloudflare-Worker (Web-Push):** liest die Daten über die GitHub-API aus dem privaten Repo. Dafür im Worker die Variable `DATA_REPO` (`besitzer/dashboard-privat`) und das Secret `DATA_TOKEN`
 (Token mit *Contents: Read* auf `dashboard-privat`) setzen; ohne beide versucht er noch die alte öffentliche Seite (`DATA_BASE`), die nach der Umstellung keine Daten mehr hat.
@@ -215,8 +221,9 @@ ersten Klick danach und merkt es sich im Browser.
 
 ## Sync auslösen
 
-- **Automatisch:** läuft jeden Tag um 08:00 Uhr (deutsche Zeit) von selbst und
-  synchronisiert alle drei Quellen, sobald deren Secrets hinterlegt sind.
+- **Automatisch:** läuft jeden Morgen kurz vor 8 Uhr (deutsche Zeit) von selbst und
+  synchronisiert alle Quellen, sobald deren Secrets hinterlegt sind. Gestartet wird er vom Push-Worker
+  (siehe "Pünktliche Abläufe"), der GitHub-Zeitplan dient als Rückfall.
 - **Manuell im Dashboard:** Button "Sync" oben rechts. Fragt beim ersten Klick
   einmalig nach einem GitHub Personal Access Token (siehe nächster Abschnitt) und
   merkt sich das im Browser — danach reicht ein Klick.
@@ -466,7 +473,7 @@ entsteht erst beim ersten Eintrag; das Feld `community` ist unverändert, der bi
 
 ## Kooperationsanfragen (Postfach-Check)
 
-Neue **Kooperationsanfragen** aus dem Gmail-Postfach `backandbuild@gmail.com` (der Kanal-Posteingang) erscheinen ganz oben als Hinweis im Look der anderen: Firma, Art
+Neue **Kooperationsanfragen** aus dem Gmail-Kanal-Postfach (das Konto, mit dem die Gmail-Verbindung von Claude verknüpft ist) erscheinen ganz oben als Hinweis im Look der anderen: Firma, Art
 (BEZAHLT / PRODUKT / PROVISION / ANFRAGE), eine Kurzfassung und der Link zur Mail. **ANTWORTEN** legt direkt eine Aufgabe "Kooperation beantworten: …" an (mit Mail-Link, kleiner
 Pfeil in der Aufgabenzeile), **IGNORIEREN** blendet die Anfrage aus, das × schiebt die Entscheidung auf (nur für diese Sitzung). Beides lässt sich im Hinweis mit RÜCKGÄNGIG
 zurücknehmen. Die ganze Liste (auch Erledigtes mit WIEDER ÖFFNEN) steht unter Strg+K → "Kooperationsanfragen anzeigen" und über ALLE ANZEIGEN in der Karte Bricks On The
@@ -476,7 +483,7 @@ Floor; diese Zeile zeigt auch, wann das Postfach zuletzt geprüft wurde (rot, we
 sind nur die Werkzeuge `search_threads` und `get_thread` (nichts senden, entwerfen, labeln oder löschen). Gezählt werden neue Erstanfragen von Marken, Agenturen und Plattformen
 (auch Erinnerungen), keine Newsletter (Amazon Creator, YouTube Creator Community, vidIQ …) und keine Verhandlungen, in denen schon geantwortet wurde. Pro Anfrage steht nur Firma,
 Marke, Art, eine Kurzfassung (höchstens 170 Zeichen), Sprache, Frist, Postfach und der Mail-Link in der Datei, keine Mailtexte, keine Personennamen, keine Adressen.
-Mails an `bricksontheflooryt@gmail.com` werden nur gelesen, wenn dieses Konto sie an `backandbuild@gmail.com` weiterleitet (die Gmail-Verbindung liest immer nur ein Konto).
+Mails an ein zweites Kanal-Konto werden nur gelesen, wenn dieses sie an das Kanal-Postfach weiterleitet (die Gmail-Verbindung liest immer nur ein Konto).
 
 **Daten:** `coop-inbox.json` (von der Routine geschrieben: `checkedAt` und `items` mit `id` = Gmail-Thread, `at`, `firma`, `fuer`, `art`, `kurz`, `typ`, `sprache`, `frist`,
 `postfach`, `url`) liegt im privaten Repo auf dem Branch `claude/coop-inbox`, nur diese Datei (so kommen sich Routine und Syncs nie in die Quere, und die Routine darf auch dann
@@ -734,6 +741,11 @@ Echte Handy-Meldungen, auch bei geschlossener App. **Menü:** der kleine Pfeil r
 ein Tipp holt das Dashboard nach vorn und springt zum Bereich (`#business`, `#habits`, `#training`, `#afterupload`, `#zeit`). Die Schlüssel (VAPID) erzeugt der Worker beim ersten Aufruf selbst und legt sie im KV-Speicher ab.
 GitHub-Zeitpläne (Actions) sind dafür zu unzuverlässig (der tägliche Lauf kam oft 3 bis 6 Stunden zu spät, der "stündliche" nur alle 4 bis 7 Stunden), darum der Worker.
 
+**Pünktliche Abläufe:** Aus demselben Grund startet der Worker auch die GitHub-Abläufe selbst: den Tages-Sync morgens ab 07:40, die Preis-Kontrolle alle 2 Stunden, den Upload-Check
+und den Datenschutz-Wächter stündlich (`SCHEDULE` in `worker/push-worker.js`, `workflow_dispatch`). Dafür im Worker das Secret `GH_ACTIONS_TOKEN` anlegen: fine-grained Token,
+**nur** das Repo `Dashboard`, Berechtigung **Actions: Read and write**. Ohne das Secret passiert nichts (dann bleiben nur die GitHub-Zeitpläne). Läuft der Token ab, kommt eine
+Meldung aufs Handy und das Status-Fenster zeigt "Pünktliche Abläufe: FEHLER".
+
 **Einrichtung (einmalig, alles im Browser):** Schritte stehen im Kopf von `worker/push-worker.js` und im Fenster "Benachrichtigungen": KV-Speicher `dashboard-push` anlegen, Worker anlegen und den Code einfügen,
 KV unter dem Namen `KV` verbinden, Secrets `APP_SECRET` und `BRICKLINK_CONSUMER_KEY`, `BRICKLINK_CONSUMER_SECRET`, `BRICKLINK_TOKEN_VALUE`, `BRICKLINK_TOKEN_SECRET` setzen, Cron alle 10 Minuten, dann im Dashboard Adresse und
 Geheimes Wort eintragen (liegen nur im Browser, `localStorage` `dashboard-push-settings`) und "Auf diesem Handy aktivieren" tippen. "Testmeldung senden" prüft alles, "Alle Beispiele senden" schickt die zehn Meldungsarten als Muster ("Beispiel: …", eine Anfrage je Meldung, `POST /test` mit `{kind:"sample", index:0..8}`, damit jede Anfrage unter dem Rechenzeit-Limit des Gratis-Tarifs bleibt). Kosten: keine (gratis Stufe).
@@ -745,7 +757,7 @@ nur wenn nicht abgehakt oder geschlossen); Habits abends (19:00, nur Habits, bei
 und nicht, wenn schon trainiert wurde); Timer läuft länger als 3 Std.; Morgen-Zusammenfassung (08:00: To-Dos, Aufgaben, Trainingstag, Bestellungen zu versenden). **Ruhezeit** 22:00 bis 07:00: nichts wird gesendet, danach kommt
 eine Sammelmeldung. Beim allerersten Lauf werden vorhandene Bestellungen und Nachrichten nur gemerkt, nicht gemeldet. Nach 3 fehlgeschlagenen Bricklink-Abfragen in Folge gibt es einmal pro Tag eine Fehlermeldung.
 
-**Status-Fenster:** Alter der Daten, letzte Läufe der GitHub-Workflows (mit Hinweis "SPÄT", wenn der Zeitplan hängt), Worker-Lauf und Bricklink-Abfrage, angemeldete Geräte, Cloud-Speicher (Token). **Datenschutz:** Die Meldungen sind auf dem Weg
+**Status-Fenster:** Alter der Daten, letzte Läufe der GitHub-Workflows (mit Hinweis "SPÄT", wenn der Zeitplan hängt), Worker-Lauf und Bricklink-Abfrage, pünktliche Abläufe, angemeldete Geräte, Cloud-Speicher (Token). **Datenschutz:** Die Meldungen sind auf dem Weg
 zum Handy verschlüsselt (auch Google/FCM kann sie nicht lesen); der Worker liest nur die Daten-Dateien aus dem privaten Repo (mit einem Lese-Token, der nur dort gilt) und die Bricklink-API. **Prüfung:** Die Verschlüsselung stimmt Byte für Byte mit dem Testbeispiel aus RFC 8291 überein und lässt
 sich unabhängig in Python entschlüsseln; der Ablauf (neue Bestellung, Doppelte, Ruhezeit, Habits, Training, Zusammenfassung, Fehler, abgemeldetes Handy) wurde mit einer nachgebauten Umgebung getestet (Prüfseite und Python-Gegenprobe liegen
 in den Notizen unter `dashboard-ueberarbeitung/push-tests`).
@@ -866,8 +878,8 @@ unten im Fuß der Seite ("zuletzt synchronisiert").
 Ein Gerät mit altem Dashboard-Code kann `sync-data.json` komplett neu schreiben und dabei Bereiche löschen, die es noch nicht kennt (so ging
 am 07.10. die Einkaufsliste verloren). Dagegen gibt es zwei Schutzschichten:
 
-- **Workflow `Protect private data`** (`.github/workflows/protect-private.yml`, Skript `scripts/protect-sync-data.py`): läuft alle 10 Minuten (ein Workflow in einem anderen Repo kann nicht
-  auf Pushes ins private Repo lauschen) und prüft die neuen Stände von
+- **Workflow `Protect private data`** (`.github/workflows/protect-private.yml`, Skript `scripts/protect-sync-data.py`): läuft stündlich (vom Push-Worker gestartet, dazu der GitHub-Zeitplan;
+  ein Workflow in einem anderen Repo kann nicht auf Pushes ins private Repo lauschen) und prüft alle Stände der letzten 3 Tage von
   `sync-data.json` und `habits-data.json` im privaten Repo. Fehlt ein Bereich im neuen Stand, oder steht ein Bereich mit eigenem Zeitstempel plötzlich auf
   "nie gespeichert" (updatedAt 0), holt er ihn aus dem Stand davor zurück und committet das als `dashboard-bot`. Bewusst geleerte Bereiche
   (neuer Zeitstempel) bleiben leer. Probelauf lokal: `DRY_RUN=1 python scripts/protect-sync-data.py <Ordner des privaten Repos> [Minuten]`.

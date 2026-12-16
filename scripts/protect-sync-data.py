@@ -3,9 +3,9 @@
 
 Das Dashboard speichert alles in sync-data.json und habits-data.json. Schreibt ein Geraet mit altem Code die ganze Datei neu,
 verschwinden darin Bereiche, die es noch nicht kennt (so ist am 07.10. die Einkaufsliste verloren gegangen). Dieses Skript
-laeuft alle 10 Minuten, schaut sich die Schreibzugriffe der letzten Minuten an und holt solche Bereiche aus dem Stand davor zurueck.
+laeuft regelmaessig (stuendlich vom Push-Worker gestartet, dazu der GitHub-Zeitplan), schaut sich die Schreibzugriffe der letzten Tage an und holt solche Bereiche aus dem Stand davor zurueck.
 
-Aufruf: protect-sync-data.py <Ordner des privaten Repos> [Minuten, Standard 45]
+Aufruf: protect-sync-data.py <Ordner des privaten Repos> [Minuten, Standard 4320 = 3 Tage]
 
 Wiederhergestellt wird ein Bereich, wenn er
   1. im neuen Stand ganz fehlt, oder
@@ -62,7 +62,7 @@ def lost_keys(before, after):
 
 def main():
     repo = sys.argv[1]
-    minutes = int(sys.argv[2]) if len(sys.argv) > 2 else 45
+    minutes = int(sys.argv[2]) if len(sys.argv) > 2 else 4320
     since = f"{minutes} minutes ago"
     commits = [c for c in git(repo, "log", f"--since={since}", "--format=%H %an", "--reverse", "--", *FILES).splitlines() if c.strip()]
     todo = {}

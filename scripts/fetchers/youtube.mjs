@@ -19,8 +19,8 @@
 import { markNewUploads, mergeUploadHistory } from "../lib/uploads.mjs";
 
 const CHANNELS = [
-  { handle: "bricksonthefloor610", key: "bricksOnTheFloor", goalId: "bricks-abos", longformGoalId: "bricks-longform-2026" },
-  { handle: "thebrainwalkers", key: "brainwalkers", goalId: "brainwalkers-abos", longformGoalId: "brainwalkers-longform-2026" }
+  { handle: "bricksonthefloor610", key: "bricksOnTheFloor", goalId: "bricks-abos", longformGoalPrefix: "bricks" },
+  { handle: "thebrainwalkers", key: "brainwalkers", goalId: "brainwalkers-abos", longformGoalPrefix: "brainwalkers" }
 ];
 export const UPLOAD_CHANNEL_KEYS = CHANNELS.map((c) => c.key);
 
@@ -132,10 +132,9 @@ export async function fetchYouTube(currentData, { uploadsOnly = false } = {}) {
 
   const patch = uploadsOnly ? { business: {} } : { business: {}, goals: [...currentData.goals] };
   const thisYear = new Date().getUTCFullYear();
-  const yearStartMs = Date.UTC(thisYear, 0, 1);
   const historySince = new Date(Date.UTC(thisYear - 1, 0, 1));
 
-  for (const { handle, key, goalId, longformGoalId } of CHANNELS) {
+  for (const { handle, key, goalId, longformGoalPrefix } of CHANNELS) {
     try {
       const stats = await fetchChannelStats(handle, apiKey);
       const recent = await fetchRecentLongform(stats.uploadsPlaylistId, apiKey);
@@ -174,17 +173,22 @@ export async function fetchYouTube(currentData, { uploadsOnly = false } = {}) {
 
       patch.goals = patch.goals.map((g) => (g.id === goalId ? { ...g, current: stats.subscriberCount } : g));
 
-      // Alle Longform-Videos seit Jahresanfang des Vorjahres: ergibt das Jahresziel (ab 1. Januar) und die vollständige Liste für den Upload-Kalender.
+      // Alle Longform-Videos seit Jahresanfang des Vorjahres: ergibt die Jahresziele und die vollständige Liste für den Upload-Kalender.
       // Scheitert diese Abfrage, bleiben Abos und die um die jüngsten Videos ergänzte Liste trotzdem im Patch.
       const longform = await fetchLongformSince(stats.uploadsPlaylistId, apiKey, historySince);
       biz.uploadHistory = mergeUploadHistory(previousHistory, [...recent, ...longform], historySince.toISOString());
       console.log(`[youtube] @${handle}: ${biz.uploadHistory.length} Longform-Videos in der Upload-Liste (seit ${historySince.toISOString().slice(0, 10)}).`);
 
-      if (longformGoalId && patch.goals.some((g) => g.id === longformGoalId)) {
-        const longformCount = longform.filter((v) => Date.parse(v.at) >= yearStartMs).length;
-        console.log(`[youtube] @${handle}: ${longformCount} Longform-Videos seit Jahresanfang.`);
-        patch.goals = patch.goals.map((g) => (g.id === longformGoalId ? { ...g, current: longformCount } : g));
-      }
+      // Jahresziele "<kanal>-longform-<Jahr>": je Ziel nur die Videos dieses Jahres (deutsche Zeit), sonst wuerde ab Januar das alte Ziel mit den neuen Zahlen ueberschrieben
+      const goalRx = new RegExp(`^${longformGoalPrefix}-longform-(\\d{4})$`);
+      patch.goals = patch.goals.map((g) => {
+        const m = goalRx.exec((g && g.id) || "");
+        if (!m || Number(m[1]) < thisYear - 1) return g; // aelter, als die Video-Liste zurueckreicht: unveraendert lassen
+        const from = Date.UTC(Number(m[1]), 0, 1) - 3600000, to = Date.UTC(Number(m[1]) + 1, 0, 1) - 3600000;
+        const count = longform.filter((v) => { const t = Date.parse(v.at); return t >= from && t < to; }).length;
+        console.log(`[youtube] @${handle}: ${count} Longform-Videos im Jahr ${m[1]}.`);
+        return { ...g, current: count };
+      });
     } catch (err) {
       console.error(`[youtube] Fehler bei @${handle}:`, err.message);
     }

@@ -34,16 +34,16 @@ jobs:
   change:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       # Auftrag und Ergebnis liegen im PRIVATEN Repo (Zugriff ueber das Secret PRIVATE_DATA_TOKEN, wie beim Sync)
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           repository: ${{ github.repository_owner }}/dashboard-privat
           token: ${{ secrets.PRIVATE_DATA_TOKEN }}
           path: private
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
-          node-version: "20"
+          node-version: "24"
       # Die Eingaben gehen ueber Umgebungsvariablen in das Skript (nicht in die Befehlszeile)
       - run: node scripts/bricklink-price.mjs
         env:

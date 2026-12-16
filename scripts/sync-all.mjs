@@ -14,7 +14,6 @@
 // statt den gesamten Sync abzubrechen — so funktioniert z.B. der Notion-Sync auch,
 // solange Bricklink/YouTube noch nicht eingerichtet sind.
 
-import { createRequire } from "module";
 import { readFileSync, writeFileSync } from "fs";
 import { fileURLToPath } from "url";
 import path from "path";
@@ -23,8 +22,8 @@ import { fetchYouTube, UPLOAD_CHANNEL_KEYS } from "./fetchers/youtube.mjs";
 import { uploadsKey } from "./lib/uploads.mjs";
 import { fetchTikTok } from "./fetchers/tiktok.mjs";
 import { fetchBricklink, fetchBricklinkPrices } from "./fetchers/bricklink.mjs";
+import { parseDataJs } from "./lib/datafile.mjs";
 
-const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Die Daten liegen im PRIVATEN Repo; der Workflow checkt es nach ./private aus und setzt DATA_DIR. Ohne DATA_DIR (lokaler Lauf) gilt der Ordner dieses Repos.
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, "..");
@@ -73,7 +72,7 @@ function pushMetricHistory(history, key, value, todayKey) {
 }
 
 async function main() {
-  const DASHBOARD_DATA = require(DATA_FILE);
+  const DASHBOARD_DATA = parseDataJs(readFileSync(DATA_FILE, "utf8"));
   const uploadsBefore = uploadsKey(DASHBOARD_DATA.business, UPLOAD_CHANNEL_KEYS);
   let changed = false;
   const succeeded = {};

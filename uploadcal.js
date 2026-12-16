@@ -260,17 +260,20 @@
 
     function goalsHtml(ctx) {
       const D = data(), cards = [], weeksTo = (end) => Math.max(1, diff(ctx.today, end)) / 7;
-      [["botf", "bricks-longform-2026"], ["bw", "brainwalkers-longform-2026"]].forEach(([ch, gid]) => {
-        const g = (D.goals || []).find((x) => x && x.id === gid);
-        if (!g || !(g.target > 0)) return;
-        const end = isDay(g.due) ? g.due : ctx.today.slice(0, 4) + "-12-31";
+      // Je Kanal das Longform-Jahresziel "<kanal>-longform-<Jahr>": das des laufenden Jahres, sonst das juengste; ein abgelaufenes zeigt nur noch das Ergebnis
+      [["botf", "bricks"], ["bw", "brainwalkers"]].forEach(([ch, prefix]) => {
+        const rx = new RegExp(`^${prefix}-longform-(\\d{4})$`);
+        const goals = (D.goals || []).filter((x) => x && rx.test(x.id) && x.target > 0).sort((a, b) => a.id.localeCompare(b.id));
+        const g = goals.find((x) => x.id.endsWith("-" + ctx.today.slice(0, 4))) || goals[goals.length - 1];
+        if (!g) return;
+        const year = rx.exec(g.id)[1], end = isDay(g.due) ? g.due : year + "-12-31", over = end < ctx.today;
         const need = Math.max(0, g.target - g.current);
-        const plan = ctx.items.filter((i) => !i.matched && i.kind === "video" && i.ch === ch && i.date >= ctx.today).length;
-        const per = (need / weeksTo(end)).toFixed(1).replace(".", ",");
+        const plan = over ? 0 : ctx.items.filter((i) => !i.matched && i.kind === "video" && i.ch === ch && i.date >= ctx.today && i.date <= end).length;
+        const per = over ? "" : (need / weeksTo(end)).toFixed(1).replace(".", ",");
         cards.push({ tag: CH[ch].tag, color: CH[ch].color, dim: CH[ch].dim, big: String(g.current), unit: `/ ${g.target} Videos`, bar: true,
           done: Math.min(100, (g.current / g.target) * 100), plan: Math.min(100 - Math.min(100, (g.current / g.target) * 100), (plan / g.target) * 100),
-          left: need ? `noch ${need}, ${per} pro Woche` : "Ziel erreicht", right: ctx.due[ch] ? "fällig " + nice(ctx.due[ch] < ctx.today ? ctx.today : ctx.due[ch]) : "",
-          aria: `${g.current} von ${g.target} Videos online, ${plan} eingeplant` });
+          left: !need ? "Ziel erreicht" : over ? `Ziel ${year} abgeschlossen` : `noch ${need}, ${per} pro Woche`, right: ctx.due[ch] ? "fällig " + nice(ctx.due[ch] < ctx.today ? ctx.today : ctx.due[ch]) : "",
+          aria: `${g.current} von ${g.target} Videos online${over ? ` (${year})` : `, ${plan} eingeplant`}` });
       });
       // Je Kanal eine Karte fuer die Community-Posts (Posts der letzten 7 Tage, Rhythmus, naechster faelliger Tag)
       Object.keys(CH).forEach((ch) => {

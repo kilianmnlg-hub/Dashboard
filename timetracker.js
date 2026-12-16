@@ -49,7 +49,7 @@
   }
 
   window.createTimeTracker = function (deps) {
-    const { dataStore, scheduleAutoSync, newId, notionEntries, notionAt, refresh, xp } = deps;
+    const { dataStore, scheduleAutoSync, newId, notionEntries, notionAt, refresh, freshData, xp } = deps;
     const root = document.getElementById("zeit");
     if (!root || !window.PixelSprites) return null;
     const { spr, attachSwipe } = window.PixelSprites;
@@ -331,6 +331,7 @@
     const refreshNotion = async () => {
       renderSync("LADE…");
       try { if (typeof refresh === "function") await refresh(); } catch (e) { /* Status zeigt der Seitenkopf */ }
+      await loadFreshNotion();
       renderAll();
     };
     $("ttRefresh").addEventListener("click", refreshNotion);
@@ -460,12 +461,11 @@
 
     function renderAll() { index = null; renderTimers(); renderStats(); renderChart(); renderEntries(); renderSync(); renderGoalFold(); renderWeekLine(); }
     renderAll();
+    // Fuer "Aktualisieren": den Notion-Verlauf frisch aus data.js im privaten Repo holen (beim Start ist er ohnehin frisch)
     async function loadFreshNotion() {
+      if (typeof freshData !== "function") return;
       try {
-        const res = await fetch("data.js?fresh=" + Date.now(), { cache: "no-store" });
-        if (!res.ok) return;
-        const txt = await res.text();
-        const d = JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("};") + 1));
+        const d = await freshData();
         const list = d && d.timeTracker && d.timeTracker.entries;
         if (!Array.isArray(list)) return;
         if (list.length !== notion.length || (d.meta && d.meta.lastSyncedAt !== notionStamp)) {
@@ -473,9 +473,8 @@
           setNotion(list);
           renderAll();
         }
-      } catch (e) { /* offline o.ae.: die mitgelieferten Daten bleiben */ }
+      } catch (e) { /* offline o.ae.: die vorhandenen Daten bleiben */ }
     }
-    loadFreshNotion();
     autoStop();
     setInterval(() => { autoStop(); if (state.active.youtube || state.active.bricklink) { renderTimers(); renderStats(); } }, 1000);
 

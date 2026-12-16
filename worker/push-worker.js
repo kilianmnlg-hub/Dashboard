@@ -14,6 +14,8 @@
         BRICKLINK_CONSUMER_KEY, BRICKLINK_CONSUMER_SECRET, BRICKLINK_TOKEN_VALUE, BRICKLINK_TOKEN_SECRET   (die vier Werte aus deinem Bricklink-API-Zugang, wie bei den GitHub-Secrets)
       Daten aus dem PRIVATEN Repo (seit 30.10.2026): DATA_REPO (Text) = kilianmnlg-hub/dashboard-privat und DATA_TOKEN (Secret) = fine-grained Token, nur dieses Repo, Contents: Read (Lesen reicht)
       Optional (Text): ALLOWED_ORIGINS = https://DEIN-NAME.github.io (mehrere mit Komma), DATA_BASE = nur noch Rueckfall: Adresse der Dashboard-Seite mit / am Ende
+      Optional (Secret): GH_ACTIONS_TOKEN = fine-grained Token, nur das Repo "Dashboard", Actions: Read and write. Damit startet der Worker die GitHub-Ablaeufe puenktlich (Tages-Sync,
+      Preis-Kontrolle, Upload-Check, Datenschutz-Waechter); GitHub selbst startet sie oft viele Stunden zu spaet.
    5. Settings -> Triggers -> Cron Triggers -> Add, Cron expression: alle 10 Minuten, also 0-59/10 * * * * (Stern, Schraegstrich, 10 geht auch)
    6. Im Dashboard: Sync-Knopf, Pfeil daneben -> Benachrichtigungen: Adresse des Workers (https://dashboard-push.DEIN-NAME.workers.dev) und Geheimes Wort eintragen,
       "Auf diesem Handy aktivieren" tippen, "Testmeldung senden".
@@ -33,6 +35,16 @@ const NON_REVENUE = ["CANCELLED", "NPB", "NPX", "NRS", "NSS"];
 const DEFAULT_AU_IDS = ["title", "desc", "playlist", "endscreen", "comment", "post", "short", "insta", "facebook", "tiktok", "reply", "stats", "idea"];
 const LABELS = { youtube: "YouTube", bricklink: "Bricklink" };
 const MAX_SUBS = 6;
+
+/* Zeitplaene: GitHub startet geplante Ablaeufe oft viele Stunden zu spaet (Dezember 2026: Preis-Kontrolle alle 11 statt alle 2 Stunden, Tages-Sync nur 2 von 28 Mal morgens).
+   Darum startet dieser Worker, der verlaesslich alle 10 Minuten laeuft, die Ablaeufe selbst (workflow_dispatch). Die GitHub-Zeitplaene bleiben als Rueckfall. */
+const GH_REPO = "kilianmnlg-hub/Dashboard";
+const SCHEDULE = [
+  { key: "sync", file: "sync-all.yml", daily: "07:40" },                                    /* vor der Morgen-Zusammenfassung */
+  { key: "prices", file: "check-prices.yml", every: 120, inputs: { tag: "auto", auto: "1" } },
+  { key: "uploads", file: "check-uploads.yml", every: 60 },
+  { key: "protect", file: "protect-private.yml", every: 60 }
+];
 
 const DEFAULT_SETTINGS = {
   v: 1,
@@ -620,6 +632,35 @@ async function checkData(ctx) {
   }
 }
 
+/* Ablaeufe bei GitHub starten (nur mit Secret GH_ACTIONS_TOKEN). Taeglich: ab der Uhrzeit bis 4 Stunden danach einmal; sonst alle j.every Minuten (5 Minuten Spielraum,
+   weil der Zeitgeber nicht auf die Sekunde laeuft). Ein fehlgeschlagener Start wird beim naechsten Lauf wiederholt. */
+async function runSchedule(ctx) {
+  const { env, now, nowB, st } = ctx;
+  if (!env.GH_ACTIONS_TOKEN) return;
+  const last = (st.sched = st.sched && typeof st.sched === "object" ? st.sched : {});
+  const started = [], failed = [];
+  for (const j of SCHEDULE) {
+    const a = j.daily ? toMin(j.daily) : 0;
+    const due = j.daily ? last[j.key] !== nowB.date && nowB.min >= a && nowB.min < a + 240 : !last[j.key] || now - last[j.key] >= (j.every - 5) * MIN;
+    if (!due) continue;
+    let status = 0;
+    try {
+      const res = await fetch("https://api.github.com/repos/" + (env.GH_REPO || GH_REPO) + "/actions/workflows/" + j.file + "/dispatches", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + env.GH_ACTIONS_TOKEN, Accept: "application/vnd.github+json", "Content-Type": "application/json", "User-Agent": "dashboard-push-worker" },
+        body: JSON.stringify(j.inputs ? { ref: "main", inputs: j.inputs } : { ref: "main" })
+      });
+      status = res.status;
+      if (res.ok) { last[j.key] = j.daily ? nowB.date : now; started.push(j.key); continue; }
+    } catch (e) { status = 0; }
+    failed.push(j.key + " " + status);
+  }
+  if (started.length || failed.length) st.gh = { ok: !failed.length, at: now, started, error: failed.join(", ") };
+  /* Zugang abgelehnt (Token abgelaufen oder zu wenig Rechte): einmal am Tag Bescheid geben */
+  const denied = failed.find((f) => / (401|403|404)$/.test(f));
+  if (denied) emit(ctx, { type: "ops", key: "ops-gh:" + nowB.date, title: "Automatische Abläufe starten nicht", body: "GitHub lehnt den Zugang ab. Bitte den Token im Worker prüfen (" + denied + ").", url: "./", tag: "ops-gh" });
+}
+
 /* ------------------------------------------------------------------------------------------------------------------------------ Ablauf */
 async function run(env, opts) {
   opts = opts || {};
@@ -635,6 +676,7 @@ async function run(env, opts) {
 
   if (!opts.only) { try { await checkBricklink(ctx); } catch (e) { st.bl = { ok: false, at: now, error: clip((e && e.message) || e, 120), fails: 1 }; } }
   try { await checkData(ctx); } catch (e) { st.data = { ok: false, at: now, error: clip((e && e.message) || e, 120) }; }
+  if (!opts.only) { try { await runSchedule(ctx); } catch (e) { st.gh = { ok: false, at: now, started: [], error: clip((e && e.message) || e, 120) }; } }
 
   /* Zurueckgehaltenes nach der Ruhezeit: eine Meldung oder eine Sammelmeldung */
   if (!ctx.quiet && st.queue.length && !opts.only) {
@@ -732,7 +774,7 @@ async function handle(req, env) {
     const st = await kget(env, "state", {}), subs = await kget(env, "subs", []), settings = cleanSettings(await kget(env, "settings", null)), now = Date.now();
     return json({
       now, lastRun: st.lastRun || 0, runs: st.runs || 0, subs: subs.length, quiet: inQuiet(settings.quiet, berlin(now).min),
-      bricklink: st.bl || null, data: st.data || null, coop: st.coop || null, artlist: st.artlist || null, queue: (st.queue || []).length,
+      bricklink: st.bl || null, data: st.data || null, zeitplan: env.GH_ACTIONS_TOKEN ? st.gh || { ok: true, at: 0, started: [], error: "" } : null, coop: st.coop || null, artlist: st.artlist || null, queue: (st.queue || []).length,
       sent24h: (st.sent || []).filter((x) => now - x.t < DAY).length, last: (st.sent || []).slice(-5).reverse().map((x) => ({ t: x.t, type: x.type, title: x.title, ok: x.ok, n: x.n }))
     }, 200, cors.headers);
   }

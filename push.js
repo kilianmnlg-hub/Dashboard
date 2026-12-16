@@ -257,6 +257,8 @@
           if (!s.bricklink) add("off", "Bricklink-Abfrage (Worker)", "noch kein Lauf", "–");
           else add(s.bricklink.ok ? "ok" : "bad", "Bricklink-Abfrage (Worker)", s.bricklink.ok ? s.bricklink.open + " offene Bestellungen, " + ago(s.bricklink.at) : (s.bricklink.error || "Fehler"), s.bricklink.ok ? "OK" : "FEHLER");
           if (s.data && !s.data.ok) add("warn", "Daten lesen (Worker)", s.data.error || "Fehler", "HINWEIS");
+          if (s.zeitplan) add(s.zeitplan.ok ? "ok" : "bad", "Pünktliche Abläufe (Worker)", s.zeitplan.ok ? (s.zeitplan.at ? "zuletzt gestartet " + ago(s.zeitplan.at) : "bereit, noch nichts gestartet") : "Start fehlgeschlagen: " + s.zeitplan.error, s.zeitplan.ok ? "OK" : "FEHLER");
+          else add("off", "Pünktliche Abläufe (Worker)", "Token noch nicht eingetragen: GitHub startet die Zeitpläne oft Stunden zu spät", "AUS");
           add(s.subs ? "ok" : "warn", "Benachrichtigungen", s.subs ? s.subs + (s.subs === 1 ? " Gerät" : " Geräte") + " · " + s.sent24h + " Meldungen in 24 Std." + (s.quiet ? " · Ruhezeit" : "") : "noch kein Handy angemeldet", s.subs ? "OK" : "AUS");
         } catch (e) { add("bad", "Worker", e.message || "nicht erreichbar", "FEHLER"); }
       } else add("off", "Benachrichtigungen", "noch nicht eingerichtet (Sync-Pfeil → Benachrichtigungen)", "AUS");

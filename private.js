@@ -2,7 +2,8 @@
    privaten zweiten GitHub-Repo (Standard "<Besitzer>/dashboard-privat", gleicher Token wie sonst). Diese Datei holt data.js von dort, BEVOR das
    Dashboard startet, und stellt window.DASHBOARD_DATA bereit; script.js wird erst danach geladen (siehe Ende von index.html).
    Ohne Token oder ohne Zugriff erscheint statt des Dashboards ein Hinweis mit Eingabefeld fuer den Token.
-   Gespeichert wird hier nichts ausser Repo-Name und Token im Browser (localStorage "dashboard-private-repo", "dashboard-gh-token"). */
+   Gespeichert wird hier nichts ausser Repo-Name und Token im Browser (localStorage "dashboard-private-repo", "dashboard-gh-token").
+   data.js wird nur GELESEN (JSON), nie als Programm ausgefuehrt: waere die Datei je manipuliert, kaeme so trotzdem kein fremder Code an den Token. */
 (function () {
   var K_TOKEN = "dashboard-gh-token", K_OWNER = "dashboard-gh-owner", K_REPO = "dashboard-private-repo";
   var P = (window.PrivateData = { owner: "", repo: "", ok: false, error: "", ready: null });
@@ -12,6 +13,13 @@
   P.owner = ls(K_OWNER) || (host ? host[1] : "") || "kilianmnlg-hub";
   P.repo = ls(K_REPO) || "dashboard-privat";
   var token = ls(K_TOKEN);
+
+  /* Zwischen "DASHBOARD_DATA =" und der schliessenden Klammer am Zeilenanfang ("\n};") steht reines JSON (so schreiben es die Sync-Programme) */
+  P.parse = function (text) {
+    var s = String(text), m = /DASHBOARD_DATA\s*=\s*\{/.exec(s), end = s.lastIndexOf("\n};");
+    if (!m || end < m.index) throw new Error("data.js: Datenblock fehlt");
+    return JSON.parse(s.slice(m.index + m[0].length - 1, end + 2));
+  };
 
   function setCloud(state, text) {
     try {
@@ -72,15 +80,10 @@
     if (res.status === 403) { P.error = "denied"; showProblem("Zugriff verweigert", "Der Token darf das Projekt " + where() + " nicht lesen, oder GitHub bremst gerade. Prüfe die Rechte (Contents: Read and write) und versuche es nochmal.", true); return; }
     if (res.status === 404) { P.error = "missing"; showProblem("Privates Projekt nicht gefunden", where() + " (Datei data.js) gibt es nicht oder dein Token hat keinen Zugriff darauf. Bitte im Token das Projekt freigeben.", true); return; }
     if (!res.ok) { P.error = "http"; showProblem("GitHub antwortet mit Fehler " + res.status, "Bitte gleich nochmal versuchen.", false); return; }
-    var text = await res.text();
-    try {
-      var s = document.createElement("script");
-      s.textContent = text;
-      document.head.appendChild(s);
-      document.head.removeChild(s);
-    } catch (e) { /* unten geprueft */ }
-    var D = window.DASHBOARD_DATA;
-    if (!D || typeof D !== "object") { P.error = "data"; showProblem("data.js nicht lesbar", "Die Datei im privaten Projekt ist leer oder kaputt.", false); return; }
+    var D = null;
+    try { D = P.parse(await res.text()); } catch (e) { /* unten gemeldet */ }
+    if (!D || typeof D !== "object") { P.error = "data"; showProblem("data.js nicht lesbar", "Die Datei im privaten Projekt ist leer oder kaputt (sie muss reines JSON sein).", false); return; }
+    window.DASHBOARD_DATA = D;
     /* damit script.js weiss, wo die Daten-Dateien liegen: die Besitzer-Angaben des Daten-Projekts */
     D.github = Object.assign({ owner: P.owner }, D.github || {}, { dataOwner: P.owner, dataRepo: P.repo });
     P.ok = true;
