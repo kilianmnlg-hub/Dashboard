@@ -955,8 +955,7 @@ Der Level startete am 09.10.2026 bei 0. Jedes Abhaken gibt Punkte (XP), die auto
 | After-Upload-Punkt abgehakt (einmal je Video und Punkt) | 3 |
 | After-Upload-Liste komplett abgehakt | +15 Bonus |
 | Einkaufsartikel abgehakt | 2 |
-| Training: neuer Rekord bei einer Übung (einmal je Übung und Einheit) | 10 |
-| Training: Steigerung gegenüber dem letzten Mal (mehr Gewicht oder mehr Wiederholungen) | 5 |
+| Training: neuer Rekord bei einer Übung, also neues All-Time-High (einmal je Übung und Einheit) | 10 |
 
 Beim Training gibt es höchstens 8 solcher Buchungen je Einheit, Ausdauer zählt nicht, beim ersten Mal einer Übung gibt es nichts; dazu wird das Habit "Gym" abgehakt (das gibt die normalen Habit-Punkte).
 
@@ -1197,12 +1196,13 @@ und das Ziel. Nach jedem Haken läuft ein Pause-Timer (mit Ton und Vibration, ab
 
 **Regeln:**
 - Ziel = gleiches Gewicht wie der beste Satz der letzten Einheit, eine Wiederholung mehr. Ein Satz ist besser, wenn er mehr Gewicht hat, bei gleichem Gewicht mehr Wiederholungen.
-- **Rekord** = bester Satz besser als alles davor, **Steigerung** = besser als beim letzten Mal. Haltübungen zählen Sekunden, Ausdauer (km und Minuten) zählt nicht.
+- **Rekord** = neues All-Time-High über alle bisherigen Einheiten: mehr Gewicht als je, oder beim Höchstgewicht mehr Wiederholungen als je. Der Vergleich nur mit dem letzten Mal zählt nicht
+  (die frühere "Steigerung" gibt es seit 16.12. nicht mehr). Haltübungen zählen Sekunden, Ausdauer (km und Minuten) zählt nicht.
 - Eine Einheit zählt am Tag des Starts. Rot wird erst ab dem Tag der ersten Einheit angezeigt; Ruhetage sind neutral. Serie = Trainingstage in Folge, Ruhetage überspringt sie.
 - Nach dem Training werden die Werte des Plans auf die geschafften Sätze gesetzt (abschaltbar; die Zahl der Sätze schrumpft dabei nie). Startwerte im Workout: die des Plans,
   wenn er nach der letzten Einheit geändert wurde, sonst die der letzten Einheit.
 
-**XP und Habit:** Beim Beenden gibt ein neuer Rekord 10 XP und eine Steigerung 5 XP (siehe Level-System), und das Habit "Gym" (`gym`) wird für den Tag der Einheit abgehakt.
+**XP und Habit:** Beim Beenden gibt ein neuer Rekord 10 XP (siehe Level-System), und das Habit "Gym" (`gym`) wird für den Tag der Einheit abgehakt.
 Die Abschlussansicht zeigt die Level-Leiste und bei einem Aufstieg "Level up". Jede Buchung hat einen festen Schlüssel (`train:pr:<Einheit>:<Übung>`) und zählt nur einmal.
 Ist die Cloud noch nicht geladen (z.B. im Studio ohne Netz), werden XP und Habit im Browser vorgemerkt (`dashboard-training-pend`) und beim nächsten Laden eingelöst.
 

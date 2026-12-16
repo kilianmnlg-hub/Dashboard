@@ -5,7 +5,7 @@
        Einheiten und eigene Uebungen als Liste mit Loesch-Markern (mehrere Geraete werden vereinigt, nichts geht verloren).
      - lokal (nur dieses Geraet, bewusste Ausnahme von Cloud-only wegen Handy im Studio ohne Netz): dashboard-training-cache (Kopie des
        Standes + "noch nicht hochgeladen"-Marke) und dashboard-training-draft (das gerade laufende Workout).
-   Verknuepfung: neuer Rekord = 10 XP, Steigerung gegenueber dem letzten Mal = 5 XP (nur als Extra, hoechstens 8 pro Einheit); am Ende
+   Verknuepfung: neuer Rekord = 10 XP (nur als Extra, hoechstens 8 pro Einheit). Ein Rekord ist ein neues All-Time-High ueber alle bisherigen Einheiten. Am Ende
    einer Einheit wird das Habit "Gym" abgehakt (script.js: setHabitDone).
    script.js uebergibt: main (Container), syncEl (Statusanzeige), readCloudJson, getGithubConfig, escapeHtml, todayKey, xp, habitDone, status,
    serial (Warteschlange fuer Schreibzugriffe auf GitHub, eine nach der anderen), wrote (meldet einen Schreibzugriff). */
@@ -655,8 +655,9 @@
     return out;
   }
 
-  /* ---------- Bewertung einer beendeten Einheit: Rekord / Steigerung / erstes Mal ---------- */
-  /* idx = Verlauf OHNE diese Einheit; exList = [{x, s:[[kg,wdh],...]}] */
+  /* ---------- Bewertung einer beendeten Einheit: Rekord / erstes Mal ---------- */
+  /* idx = Verlauf OHNE diese Einheit; exList = [{x, s:[[kg,wdh],...]}]. Ein Rekord ist nur ein neues All-Time-High ueber ALLE bisherigen Einheiten
+     (mehr Gewicht als je, oder beim Hoechstgewicht mehr Wiederholungen als je); der Vergleich nur mit dem letzten Mal zaehlt nicht. */
   function evalSession(idx, look, exList) {
     const out = [];
     exList.forEach((e) => {
@@ -666,18 +667,15 @@
       if (!hist.length) { out.push({ x: e.x, kind: "new", best }); return; }
       let rec = null;
       hist.forEach((h) => { const b = bestOf(h.s); if (!rec || cmpSet(b, rec) > 0) rec = b; });
-      const lastB = bestOf(hist[hist.length - 1].s);
       if (cmpSet(best, rec) > 0) out.push({ x: e.x, kind: "pr", best, prev: rec });
-      else if (cmpSet(best, lastB) > 0) out.push({ x: e.x, kind: "up", best, prev: lastB });
     });
     return out;
   }
-  const XP_PR = 10, XP_UP = 5, XP_CAP = 8;
+  const XP_PR = 10, XP_CAP = 8;
   function xpItems(sid, ev) {
-    return ev.filter((e) => e.kind === "pr" || e.kind === "up")
-      .sort((a, b) => (b.kind === "pr") - (a.kind === "pr"))
+    return ev.filter((e) => e.kind === "pr")
       .slice(0, XP_CAP)
-      .map((e) => ["train:" + e.kind + ":" + sid + ":" + e.x, e.kind === "pr" ? XP_PR : XP_UP]);
+      .map((e) => ["train:pr:" + sid + ":" + e.x, XP_PR]);
   }
 
   /* ---------- Auswertungen ---------- */
@@ -1686,10 +1684,10 @@
     }
     function summaryHtml() {
       const s = ui.sum, se = s.se, L = look();
-      const badge = (k) => k === "pr" ? '<span class="tr-bdg pr">' + sprite("medal", 12) + " NEUER REKORD</span>" : k === "up" ? '<span class="tr-bdg up">' + sprite("bolt", 12) + " STEIGERUNG</span>" : k === "new" ? '<span class="tr-bdg nw">ERSTES MAL</span>' : "";
+      const badge = (k) => k === "pr" ? '<span class="tr-bdg pr">' + sprite("medal", 12) + " NEUER REKORD</span>" : k === "new" ? '<span class="tr-bdg nw">ERSTES MAL</span>' : "";
       const rows = se.ex.map((e) => {
         const ex = L(e.x, e), ev = s.ev.find((v) => v.x === e.x), b = isCardio(ex) ? null : bestOf(e.s);
-        return "<li>" + exIco(ex, 28) + "<div><b>" + esc(ex.n) + "</b><small>" + nSatz(e.s.length) + (b ? " · BESTER: " + esc(fmtSet(ex, b)) : "") + (ev && ev.prev ? " · VORHER " + esc(fmtSet(ex, ev.prev)) : "") + "</small></div>" + (ev ? badge(ev.kind) : "") + "</li>";
+        return "<li>" + exIco(ex, 28) + "<div><b>" + esc(ex.n) + "</b><small>" + nSatz(e.s.length) + (b ? " · BESTER: " + esc(fmtSet(ex, b)) : "") + (ev && ev.prev ? " · ALTER REKORD " + esc(fmtSet(ex, ev.prev)) : "") + "</small></div>" + (ev ? badge(ev.kind) : "") + "</li>";
       }).join("");
       return '<div class="tr-aw tr-sum" style="--dc:' + COLORS[se.c] + '"><header class="tr-ah"><div class="tr-at"><b>GESCHAFFT!</b><small>' + esc(se.dn) + " · " + fmtDay(se.d) + '</small></div><button type="button" class="tr-btn tr-sm tr-go" data-a="sumClose">FERTIG</button></header>' +
         '<div class="tr-abody"><div class="tr-trophy">' + sprite("medal", 64) + '</div><div class="tr-sumstats"><div><small>DAUER</small><b class="tr-mono">' + fmtDur(s.dur) + '</b></div><div><small>SÄTZE</small><b class="tr-mono">' + s.sets + '</b></div><div><small>VOLUMEN</small><b class="tr-mono">' + fmtInt(s.vol) + ' kg</b></div></div>' +
@@ -1697,7 +1695,7 @@
         (s.wait ? '<p class="tr-okline tr-wait">' + icon("clock", 12) + " XP UND HABIT „GYM“ FOLGEN, SOBALD DIE CLOUD GELADEN IST</p>" : "") +
         (s.habit === true ? '<p class="tr-okline">' + icon("check", 12) + " HABIT „GYM“ FÜR HEUTE ABGEHAKT</p>" : s.habit === false ? '<p class="tr-okline">' + icon("check", 12) + " HABIT „GYM“ WAR SCHON ABGEHAKT</p>" : "") +
         levelHtml(s) +
-        (s.ev.some((v) => v.kind === "pr" || v.kind === "up") ? "" : '<p class="tr-mute">Diesmal kein neuer Rekord und keine Steigerung gegenüber dem letzten Mal – dranbleiben!</p>') +
+        (s.ev.some((v) => v.kind === "pr") ? "" : '<p class="tr-mute">Diesmal kein neuer Rekord – dranbleiben!</p>') +
         '<ul class="tr-sumlist">' + rows + "</ul></div></div>";
     }
 

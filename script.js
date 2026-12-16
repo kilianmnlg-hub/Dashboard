@@ -2862,7 +2862,7 @@
   let remoteFoldRaw = null;
 
   // Training (training.js): Plan, Workout-Modus, Verlauf. Eigene Cloud-Datei training-data.json (nicht Teil von sync-data.json) plus lokale
-  // Sicherheitskopie im Browser fuer das Handy im Studio ohne Netz. Rekorde und Steigerungen geben extra XP, am Ende wird das Habit "Gym" abgehakt.
+  // Sicherheitskopie im Browser fuer das Handy im Studio ohne Netz. Neue Rekorde (All-Time-High) geben extra XP, am Ende wird das Habit "Gym" abgehakt.
   const trainingBoard = window.createTraining && document.getElementById("trMain")
     ? window.createTraining({
         main: document.getElementById("trMain"),
