@@ -27,7 +27,7 @@
     if (!Array.isArray(items)) return null;
     return items
       .filter((i) => i && i.order && i.id)
-      .map((i) => ({ order: String(i.order), id: String(i.id), at: typeof i.at === "string" ? i.at : null }));
+      .map((i) => ({ order: String(i.order), id: String(i.id), at: typeof i.at === "string" ? i.at : null, fb: i.fb === true }));
   }
 
   window.createMsgSeen = function (deps) {

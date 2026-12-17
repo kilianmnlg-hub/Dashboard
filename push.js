@@ -22,7 +22,7 @@
   const EVENTS = [
     { id: "newOrder", t: "Neue Bricklink-Bestellung", s: "sofort, mit Betrag" },
     { id: "unshipped", t: "Bestellung unversendet nach", s: "einmal pro Tag erinnern", sel: { k: "hours", opts: [12, 24, 36, 48], fmt: (v) => v + " Std." } },
-    { id: "message", t: "Neue Käufer-Nachricht", s: "gebündelt, höchstens alle 30 Min." },
+    { id: "message", t: "Neue Käufer-Nachricht", s: "auch neues Feedback, gebündelt, höchstens alle 30 Min." },
     { id: "rhythm", t: "Upload-Rhythmus überfällig", s: "einmal pro Tag um", time: true },
     { id: "community", t: "Community-Post fällig", s: "wenn 3 Tage ohne Post, einmal pro Tag um", time: true },
     { id: "coop", t: "Neue Kooperationsanfrage", s: "sobald der Postfach-Check eine findet" },

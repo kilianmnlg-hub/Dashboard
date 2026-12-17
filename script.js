@@ -602,12 +602,27 @@
   const msgSeenBoard = window.createMsgSeen ? window.createMsgSeen({ dataStore, scheduleAutoSync, items: data.bricklinkMessages?.items }) : null;
   let remoteMsgSeenRaw = null;
   const BL_ORDER_URL = "https://www.bricklink.com/orderDetail.asp?ID=";
-  // Zahl und Wort fuer Hinweis und Karte; bis zum ersten Sync mit Einzelnachrichten gilt noch die bisherige Zahl "unbeantwortet"
+  // Zahlen und Wort fuer Hinweis und Karte; bis zum ersten Sync mit Einzelnachrichten gilt noch die bisherige Zahl "unbeantwortet".
+  // fb = neues Feedback: Bricklink schickt dafuer selbst eine Nachricht, die der Sync kennzeichnet. Sie zaehlt nicht als Nachricht.
   function messageInfo() {
-    const unread = msgSeenBoard ? msgSeenBoard.count() : null;
-    if (unread !== null) return { n: unread, word: "ungelesen" };
+    const list = msgSeenBoard ? msgSeenBoard.list() : null;
+    if (list) {
+      const fb = list.filter((m) => m.fb).length;
+      return { n: list.length - fb, fb, word: "ungelesen" };
+    }
     const old = data.bricklinkMessages?.unanswered;
-    return Number.isFinite(old) ? { n: old, word: "unbeantwortet" } : null;
+    return Number.isFinite(old) ? { n: old, fb: 0, word: "unbeantwortet" } : null;
+  }
+  const feedbackText = (k) => (k === 1 ? "neues Feedback" : `${k} neue Feedbacks`);
+  const feedbackUrl = () => {
+    const u = data.bricklinkMessages?.feedbackUser;
+    return u ? `https://www.bricklink.com/feedback.asp?u=${encodeURIComponent(u)}` : "";
+  };
+  // Zeile in der Bricklink-Karte; liegt nur Feedback vor, heisst sie "Neues Feedback"
+  function messageRow(info) {
+    if (!info.n && info.fb) return { label: "Neues Feedback", value: String(info.fb), hint: "noch nicht angesehen" };
+    const hint = info.fb ? `dazu ${feedbackText(info.fb)}` : info.word === "ungelesen" ? "ohne Antwort, noch nicht geöffnet" : "via API, nur zu Bestellungen";
+    return { label: `Nachrichten ${info.word}`, value: String(info.n), hint };
   }
 
   // Hinweis ganz oben: Zahl, ein Link je Bestellung (oeffnet sie in Bricklink und hakt ihre Nachrichten ab) und "Alle gelesen"
@@ -616,26 +631,33 @@
     if (!host) return;
     host.querySelector('[data-alert^="bricklink-messages"]')?.remove();
     const info = messageInfo();
-    if (!info || !(info.n > 0)) return;
-    const id = `bricklink-messages-${info.word}-${info.n}`;
+    if (!info || !(info.n + info.fb > 0)) return;
+    const id = `bricklink-messages-${info.word}-${info.n}-${info.fb}`;
     try { if (sessionStorage.getItem(`dashboard-alert-dismissed-${id}`)) return; } catch (e) { /* egal */ }
     const unread = info.word === "ungelesen";
     const orders = [];
     if (unread) {
       msgSeenBoard.list().forEach((m) => {
         let o = orders.find((x) => x.order === m.order);
-        if (!o) orders.push((o = { order: m.order, n: 0 }));
+        if (!o) orders.push((o = { order: m.order, n: 0, fb: 0 }));
         o.n += 1;
+        if (m.fb) o.fb += 1;
       });
     }
     const MAX_CHIPS = 8;
     const chips = orders
       .slice(0, MAX_CHIPS)
-      .map((o) => `<a class="ta-chip" href="${BL_ORDER_URL}${encodeURIComponent(o.order)}" target="_blank" rel="noopener" data-order="${escapeHtml(o.order)}" title="Bestellung ${escapeHtml(o.order)} in Bricklink öffnen">#${escapeHtml(o.order)}${o.n > 1 ? ` · ${o.n}` : ""}</a>`)
+      .map((o) => {
+        // Nur Feedback: direkt zur eigenen Feedback-Seite, sonst wie bisher zur Bestellung
+        const only = o.fb === o.n;
+        const url = (only && feedbackUrl()) || BL_ORDER_URL + encodeURIComponent(o.order);
+        const title = only ? `Feedback zu Bestellung ${o.order} in Bricklink ansehen` : `Bestellung ${o.order} in Bricklink öffnen`;
+        return `<a class="ta-chip" href="${escapeHtml(url)}" target="_blank" rel="noopener" data-order="${escapeHtml(o.order)}" title="${escapeHtml(title)}">#${escapeHtml(o.order)}${only ? " · Feedback" : o.n > 1 ? ` · ${o.n}` : ""}</a>`;
+      })
       .join("") + (orders.length > MAX_CHIPS ? `<span class="ta-more">+ ${orders.length - MAX_CHIPS} weitere</span>` : "");
     host.insertAdjacentHTML(
       "beforeend",
-      `<div class="ship-alert top-alert info${unread ? " ta-msgs" : ""}" data-alert="${escapeHtml(id)}"><div class="ship-alert-inner">${pxSpr("bell", 22)}<span class="ship-alert-text"><b>Bricklink: ${info.n} ${info.n === 1 ? "Nachricht" : "Nachrichten"} ${info.word}</b>${chips ? `<span class="ta-chips">${chips}</span>` : ""}</span>${unread ? '<button type="button" class="ta-action" data-act="msgs-read">ALLE GELESEN</button>' : ""}<button type="button" class="ship-alert-dismiss" aria-label="Ausblenden">×</button></div></div>`
+      `<div class="ship-alert top-alert info${unread ? " ta-msgs" : ""}" data-alert="${escapeHtml(id)}"><div class="ship-alert-inner">${pxSpr("bell", 22)}<span class="ship-alert-text"><b>Bricklink: ${[info.n ? `${info.n} ${info.n === 1 ? "Nachricht" : "Nachrichten"} ${info.word}` : "", info.fb ? feedbackText(info.fb) : ""].filter(Boolean).join(" · ")}</b>${chips ? `<span class="ta-chips">${chips}</span>` : ""}</span>${unread ? '<button type="button" class="ta-action" data-act="msgs-read">ALLE GELESEN</button>' : ""}<button type="button" class="ship-alert-dismiss" aria-label="Ausblenden">×</button></div></div>`
     );
   }
 
@@ -644,10 +666,13 @@
     const row = document.querySelector('.stat-row[data-row="msgs"]');
     const info = messageInfo();
     if (!row || !info) return;
-    row.querySelector(".stat-label").textContent = `Nachrichten ${info.word}`;
+    const r = messageRow(info);
+    row.querySelector(".stat-label").textContent = r.label;
     const num = row.querySelector(".stat-value-num");
-    num.dataset.final = String(info.n);
-    num.textContent = String(info.n);
+    num.dataset.final = r.value;
+    num.textContent = r.value;
+    const hint = row.querySelector(".stat-hint");
+    if (hint) hint.textContent = r.hint;
   }
 
   function refreshMessageViews() {
@@ -673,7 +698,7 @@
     host.addEventListener("click", (e) => {
       if (!e.target.closest('[data-act="msgs-read"]')) return;
       const n = msgSeenBoard.markAll();
-      if (n) toast(`${n} ${n === 1 ? "Nachricht" : "Nachrichten"} als gelesen abgehakt.`, "ok");
+      if (n) toast("Als gelesen abgehakt.", "ok");
     });
   })();
 
@@ -2059,12 +2084,7 @@
     // Nachrichten aus der Bricklink-API (siehe messageInfo): ersetzt eine aeltere Zeile oder fuegt sie nach "Sendung ausstehend" ein
     const msgInfo = key === "bricklink" ? messageInfo() : null;
     if (msgInfo) {
-      const row = {
-        label: `Nachrichten ${msgInfo.word}`,
-        value: String(msgInfo.n),
-        hint: msgInfo.word === "ungelesen" ? "ohne Antwort, noch nicht geöffnet" : "via API, nur zu Bestellungen",
-        rowKey: "msgs"
-      };
+      const row = { ...messageRow(msgInfo), rowKey: "msgs" };
       const rest = biz.stats.filter((s) => !/^Nachrichten (unbeantwortet|ungelesen)$/.test(s.label));
       const after = rest.findIndex((s) => s.label === "Sendung ausstehend");
       rest.splice(after >= 0 ? after + 1 : rest.length, 0, row);

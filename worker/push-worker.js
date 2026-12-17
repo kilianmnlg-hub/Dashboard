@@ -373,15 +373,25 @@ async function checkBricklink(ctx) {
           const id = messageId(m) || r.o.order_id + "-" + messageTime(m);
           if (seen.msgs[id]) return;
           seen.msgs[id] = now;
-          fresh2.push(String(r.o.order_id));
+          fresh2.push({ order: String(r.o.order_id), at: messageTime(m) });
         });
       });
     }
     if (failed < 3) {
       if (!seen.msgsInit) seen.msgsInit = true;
       else if (fresh2.length) {
-        const ords = Array.from(new Set(fresh2));
-        emit(ctx, { type: "message", title: fresh2.length === 1 ? "Neue Nachricht von einem Käufer" : fresh2.length + " neue Käufer-Nachrichten", body: (ords.length === 1 ? "Bestellung #" : "Bestellungen #") + ords.slice(0, 3).join(", #") + (ords.length > 3 ? " …" : ""), url: "#business", tag: "msg", urgency: "high" });
+        /* Neues Feedback kommt bei Bricklink als Nachricht an. Erkannt am Zeitpunkt (wie in scripts/fetchers/bricklink.mjs): ein Feedback zur selben Bestellung
+           aus fast derselben Minute. Es bekommt eine eigene Meldung. */
+        let got = [];
+        try { got = await blGet(env, "/feedback", { direction: "in" }); } catch (e) { /* dann zaehlt alles als Nachricht */ }
+        const isFeedback = (x) => Array.isArray(got) && !!x.at && got.some((f) => String(f.order_id) === x.order && Math.abs(x.at - (Date.parse(f.date_rated) || 0)) <= 5 * MIN);
+        const orderList = (arr) => {
+          const o = Array.from(new Set(arr.map((x) => x.order)));
+          return (o.length === 1 ? "Bestellung #" : "Bestellungen #") + o.slice(0, 3).join(", #") + (o.length > 3 ? " …" : "");
+        };
+        const msgs = fresh2.filter((x) => !isFeedback(x)), fbs = fresh2.filter(isFeedback);
+        if (msgs.length) emit(ctx, { type: "message", title: msgs.length === 1 ? "Neue Nachricht von einem Käufer" : msgs.length + " neue Käufer-Nachrichten", body: orderList(msgs), url: "#business", tag: "msg", urgency: "high" });
+        if (fbs.length) emit(ctx, { type: "message", title: fbs.length === 1 ? "Neues Feedback auf Bricklink" : fbs.length + " neue Feedbacks auf Bricklink", body: orderList(fbs), url: "#business", tag: "feedback", urgency: "normal" });
       }
     }
   }

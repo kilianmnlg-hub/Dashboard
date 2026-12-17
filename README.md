@@ -274,10 +274,14 @@ Bricklink schon gelesen oder geöffnet hast**: die Nachrichten haben nur `body`,
    Abfragen) und listet die **offenen Käufer-Nachrichten** einzeln auf: alle Nachrichten des Käufers nach der letzten Nachricht des Shops. Das Ergebnis steht in
    `data.bricklinkMessages` (`items` = je Nachricht Bestellnummer, Nachrichten-ID und Zeitpunkt, höchstens 10 je Bestellung und 120 insgesamt; `unanswered` = Zahl der Bestellungen
    mit offener Nachricht, dazu `checkedOrders`, `ordersWithMessages`, `failed`, `fields`, `checkedAt`, `lastError`). Es werden nie Inhalte oder Namen gespeichert, weil das Repo öffentlich ist.
+   **Neues Feedback** schickt Bricklink ebenfalls als Nachricht. Der Sync holt dafür die erhaltenen Bewertungen (`GET /feedback?direction=in`) und kennzeichnet Nachrichten, die
+   höchstens 5 Minuten neben einem Feedback zur selben Bestellung liegen (`fb: true`). Sie zählen nicht als Nachricht, sondern erscheinen als "neues Feedback"; auch die
+   Handy-Meldung heißt dann so (Worker). `feedbackUser` ist dein eigener Bricklink-Name für den Link zur Feedback-Seite.
 2. **Das Dashboard** (`msgseen.js`) merkt sich, welche dieser Nachrichten du **geöffnet** oder abgehakt hast. **Ungelesen** heißt: offene Käufer-Nachricht, die du noch nicht
    geöffnet hast. Antwortest du in Bricklink, verschwindet die Nachricht beim nächsten Sync von selbst, weil dann die letzte Nachricht vom Shop kommt.
 
-- **Hinweis ganz oben:** "Bricklink: N Nachrichten ungelesen" mit einer Marke je Bestellung (`#Bestellnummer · Anzahl`). Ein Klick auf die Marke öffnet die Bestellung in Bricklink
+- **Hinweis ganz oben:** "Bricklink: N Nachrichten ungelesen · neues Feedback" mit einer Marke je Bestellung (`#Bestellnummer · Anzahl`; nur Feedback: `· Feedback`, die Marke öffnet
+  dann deine Feedback-Seite). Ein Klick auf die Marke öffnet die Bestellung in Bricklink
   (neuer Tab) und hakt ihre Nachrichten ab, "ALLE GELESEN" hakt alles auf einmal ab (für Nachrichten, die du direkt in Bricklink geöffnet hast). Das Kreuz blendet den Hinweis nur für
   die Sitzung aus.
 - **Karte Bricklink:** Zeile "Nachrichten ungelesen" mit derselben Zahl (Stand des letzten Syncs minus deine Häkchen).

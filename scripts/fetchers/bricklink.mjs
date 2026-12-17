@@ -362,6 +362,36 @@ const messageTime = (m) => Date.parse(m?.dateSent ?? m?.date_sent ?? m?.date ?? 
 const messageFrom = (m) => lower(m?.from ?? m?.from_user ?? m?.sender);
 const messageId = (m) => String(m?.messageID ?? m?.message_id ?? m?.id ?? "").trim();
 
+// Neues Feedback schickt Bricklink selbst als Nachricht an den Shop; sie sieht aus wie eine Käufer-Nachricht. Erkennbar am Zeitpunkt: zur selben Bestellung gibt es
+// ein erhaltenes Feedback aus fast derselben Minute. Solche Einträge bekommen fb: true (das Dashboard zeigt "neues Feedback" statt "Nachricht").
+// Gibt den eigenen Bricklink-Namen zurück (für den Link zur Feedback-Seite). Ohne Feedback-Liste bleibt alles eine Nachricht.
+const FEEDBACK_WINDOW_MS = 5 * 60000;
+async function markFeedbackNotices(items, creds) {
+  let list = [];
+  if (items.length) {
+    try {
+      const res = await bricklinkGet("/feedback", { direction: "in" }, creds);
+      if (Array.isArray(res)) list = res;
+    } catch (err) { /* Nachrichten bleiben ungekennzeichnet */ }
+  }
+  items.forEach((it) => {
+    const m = it.msg;
+    delete it.msg;
+    const t = messageTime(m);
+    let best = null;
+    list.forEach((f) => {
+      if (String(f.order_id) !== it.order) return;
+      const d = Math.abs(t - (Date.parse(f.date_rated) || 0));
+      if (!best || d < best.d) best = { d, f };
+    });
+    if (t && best && best.d <= FEEDBACK_WINDOW_MS) it.fb = true;
+    // PROBE (einmalig, nur Zahlen): Abstand in Minuten, Betreff nennt Feedback, Text enthält den Bewertungskommentar
+    const comment = String((best && best.f.comment) || "").trim();
+    it.probe = { m: best ? Math.round(best.d / 60000) : null, s: /feedback/i.test(String(m.subject || "")) ? 1 : 0, c: comment.length > 2 && String(m.body || "").includes(comment) ? 1 : 0 };
+  });
+  return list.length ? String(list[0].to || "") || null : null;
+}
+
 // Sammelt die offenen Käufer-Nachrichten: pro Bestellung alle Nachrichten des Käufers nach der letzten Nachricht des Shops (also noch ohne Antwort).
 // "unanswered" zählt die Bestellungen, "items" die einzelnen Nachrichten (neueste zuerst).
 // Prüft nacheinander in kleinen Gruppen; nach mehreren Fehlern in Folge wird abgebrochen (z.B. fehlende Berechtigung).
@@ -407,13 +437,15 @@ async function fetchUnansweredMessages(orders, creds) {
       unanswered += 1;
       sorted.slice(Math.max(start, sorted.length - MAX_OPEN_PER_ORDER)).forEach((m) => {
         const t = messageTime(m);
-        items.push({ order: String(r.o.order_id), id: messageId(m) || `${r.o.order_id}-${t}`, at: t ? new Date(t).toISOString() : null });
+        items.push({ order: String(r.o.order_id), id: messageId(m) || `${r.o.order_id}-${t}`, at: t ? new Date(t).toISOString() : null, msg: m });
       });
     });
   }
   if (failed >= 5 && !withMessages) throw new Error(lastError || "Nachrichten-Abfrage fehlgeschlagen");
   items.sort((a, b) => ((b.at || "") > (a.at || "") ? 1 : (b.at || "") < (a.at || "") ? -1 : 0));
-  return { unanswered, items: items.slice(0, MAX_OPEN_ITEMS), checkedOrders: candidates.length, ordersWithMessages: withMessages, failed, fields };
+  const kept = items.slice(0, MAX_OPEN_ITEMS);
+  const feedbackUser = await markFeedbackNotices(kept, creds);
+  return { unanswered, items: kept, checkedOrders: candidates.length, ordersWithMessages: withMessages, failed, fields, feedbackUser };
 }
 
 export async function fetchBricklink(currentData, opts = {}) {
