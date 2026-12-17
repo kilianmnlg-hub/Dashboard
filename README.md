@@ -275,7 +275,7 @@ Bricklink schon gelesen oder geöffnet hast**: die Nachrichten haben nur `body`,
    `data.bricklinkMessages` (`items` = je Nachricht Bestellnummer, Nachrichten-ID und Zeitpunkt, höchstens 10 je Bestellung und 120 insgesamt; `unanswered` = Zahl der Bestellungen
    mit offener Nachricht, dazu `checkedOrders`, `ordersWithMessages`, `failed`, `fields`, `checkedAt`, `lastError`). Es werden nie Inhalte oder Namen gespeichert, weil das Repo öffentlich ist.
    **Neues Feedback** schickt Bricklink ebenfalls als Nachricht. Der Sync holt dafür die erhaltenen Bewertungen (`GET /feedback?direction=in`) und kennzeichnet Nachrichten, die
-   höchstens 5 Minuten neben einem Feedback zur selben Bestellung liegen (`fb: true`). Sie zählen nicht als Nachricht, sondern erscheinen als "neues Feedback"; auch die
+   höchstens 2 Minuten neben einem Feedback zur selben Bestellung liegen (`fb: true`). Sie zählen nicht als Nachricht, sondern erscheinen als "neues Feedback"; auch die
    Handy-Meldung heißt dann so (Worker). `feedbackUser` ist dein eigener Bricklink-Name für den Link zur Feedback-Seite.
 2. **Das Dashboard** (`msgseen.js`) merkt sich, welche dieser Nachrichten du **geöffnet** oder abgehakt hast. **Ungelesen** heißt: offene Käufer-Nachricht, die du noch nicht
    geöffnet hast. Antwortest du in Bricklink, verschwindet die Nachricht beim nächsten Sync von selbst, weil dann die letzte Nachricht vom Shop kommt.

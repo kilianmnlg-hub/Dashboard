@@ -384,7 +384,7 @@ async function checkBricklink(ctx) {
            aus fast derselben Minute. Es bekommt eine eigene Meldung. */
         let got = [];
         try { got = await blGet(env, "/feedback", { direction: "in" }); } catch (e) { /* dann zaehlt alles als Nachricht */ }
-        const isFeedback = (x) => Array.isArray(got) && !!x.at && got.some((f) => String(f.order_id) === x.order && Math.abs(x.at - (Date.parse(f.date_rated) || 0)) <= 5 * MIN);
+        const isFeedback = (x) => Array.isArray(got) && !!x.at && got.some((f) => String(f.order_id) === x.order && Math.abs(x.at - (Date.parse(f.date_rated) || 0)) <= 2 * MIN);
         const orderList = (arr) => {
           const o = Array.from(new Set(arr.map((x) => x.order)));
           return (o.length === 1 ? "Bestellung #" : "Bestellungen #") + o.slice(0, 3).join(", #") + (o.length > 3 ? " …" : "");

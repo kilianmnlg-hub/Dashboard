@@ -362,10 +362,10 @@ const messageTime = (m) => Date.parse(m?.dateSent ?? m?.date_sent ?? m?.date ?? 
 const messageFrom = (m) => lower(m?.from ?? m?.from_user ?? m?.sender);
 const messageId = (m) => String(m?.messageID ?? m?.message_id ?? m?.id ?? "").trim();
 
-// Neues Feedback schickt Bricklink selbst als Nachricht an den Shop; sie sieht aus wie eine Käufer-Nachricht. Erkennbar am Zeitpunkt: zur selben Bestellung gibt es
-// ein erhaltenes Feedback aus fast derselben Minute. Solche Einträge bekommen fb: true (das Dashboard zeigt "neues Feedback" statt "Nachricht").
+// Neues Feedback schickt Bricklink selbst als Nachricht an den Shop; sie sieht aus wie eine Käufer-Nachricht (Betreff und Text verraten es nicht, geprüft am
+// 17.12.2026). Erkennbar am Zeitpunkt: zur selben Bestellung gibt es ein erhaltenes Feedback aus derselben Minute. Solche Einträge bekommen fb: true (das Dashboard zeigt "neues Feedback" statt "Nachricht").
 // Gibt den eigenen Bricklink-Namen zurück (für den Link zur Feedback-Seite). Ohne Feedback-Liste bleibt alles eine Nachricht.
-const FEEDBACK_WINDOW_MS = 5 * 60000;
+const FEEDBACK_WINDOW_MS = 2 * 60000;
 async function markFeedbackNotices(items, creds) {
   let list = [];
   if (items.length) {
@@ -378,16 +378,7 @@ async function markFeedbackNotices(items, creds) {
     const m = it.msg;
     delete it.msg;
     const t = messageTime(m);
-    let best = null;
-    list.forEach((f) => {
-      if (String(f.order_id) !== it.order) return;
-      const d = Math.abs(t - (Date.parse(f.date_rated) || 0));
-      if (!best || d < best.d) best = { d, f };
-    });
-    if (t && best && best.d <= FEEDBACK_WINDOW_MS) it.fb = true;
-    // PROBE (einmalig, nur Zahlen): Abstand in Minuten, Betreff nennt Feedback, Text enthält den Bewertungskommentar
-    const comment = String((best && best.f.comment) || "").trim();
-    it.probe = { m: best ? Math.round(best.d / 60000) : null, s: /feedback/i.test(String(m.subject || "")) ? 1 : 0, c: comment.length > 2 && String(m.body || "").includes(comment) ? 1 : 0 };
+    if (t && list.some((f) => String(f.order_id) === it.order && Math.abs(t - (Date.parse(f.date_rated) || 0)) <= FEEDBACK_WINDOW_MS)) it.fb = true;
   });
   return list.length ? String(list[0].to || "") || null : null;
 }
