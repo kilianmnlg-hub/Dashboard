@@ -3414,29 +3414,28 @@
     container.innerHTML = habitState.habits.length ? bodyHtml : `<p class="habit-empty">Noch keine Gewohnheiten — oben hinzufügen.</p>`;
   }
 
-  // Zaehlt aufeinanderfolgende abgehakte Tage rueckwaerts ab heute. Ist "heute" noch nicht
-  // abgehakt, faengt die Zaehlung stattdessen bei "gestern" an, statt die Serie sofort auf 0
-  // zu setzen - man hat ja bis zum Tagesende noch Zeit, den heutigen Tag nachzuholen.
-  function computeStreak(habitId) {
-    let streak = 0;
+  // Serie in Wochen: wie viele Wochen (Montag bis Sonntag) hintereinander das Wochenziel erreicht wurde, gezaehlt nur an selbst
+  // abgehakten Tagen. Die laufende Woche zaehlt, sobald das Ziel erreicht ist; vorher bricht sie die Serie nicht (bis Sonntag ist
+  // noch Zeit). Massstab ist immer das aktuelle Wochenziel, auch fuer aeltere Wochen (fruehere Ziele werden nicht gespeichert).
+  function computeStreak(habit) {
+    const target = habit.targetPerWeek || 7;
     const cursor = new Date();
-    cursor.setHours(0, 0, 0, 0);
-    if (!habitState.log[dateKey(cursor)]?.[habitId]) {
-      cursor.setDate(cursor.getDate() - 1);
-    }
-    while (habitState.log[dateKey(cursor)]?.[habitId]) {
+    cursor.setHours(12, 0, 0, 0);
+    const reached = () => weekKeysOf(dateKey(cursor)).filter((k) => habitState.log[k]?.[habit.id]).length >= target;
+    let streak = reached() ? 1 : 0;
+    cursor.setDate(cursor.getDate() - 7);
+    while (reached()) {
       streak++;
-      cursor.setDate(cursor.getDate() - 1);
+      cursor.setDate(cursor.getDate() - 7);
     }
     return streak;
   }
 
-  // Kleines Arcade-Badge (Flammen-Sprite + Zahl), das erst ab einer Serie von 7+ Tagen
-  // ueberhaupt auftaucht - darunter bleibt es beim normalen Wochenzaehler.
-  function streakBadgeHtml(habitId) {
-    const streak = computeStreak(habitId);
-    if (streak < 7) return "";
-    return `<span class="streak-badge" title="${streak} Tage in Folge">${pxSpr("flame", 14)}<span class="n">${streak}</span></span>`;
+  // Kleines Arcade-Badge (Flammen-Sprite + Zahl der Wochen), ab der ersten erfuellten Woche.
+  function streakBadgeHtml(habit) {
+    const streak = computeStreak(habit);
+    if (!streak) return "";
+    return `<span class="streak-badge" title="${streak} ${streak === 1 ? "Woche" : "Wochen"} in Folge das Wochenziel erreicht">${pxSpr("flame", 14)}<span class="n">${streak}</span></span>`;
   }
 
   function renderHabitWeek() {
@@ -3476,7 +3475,7 @@
         const target = h.targetPerWeek;
         const weekDone = doneCount >= target;
         return `<div class="habit-row">
-          <div class="habit-label"><i class="habit-dot" style="--habit-color:${habitColorOf(h)}"></i><span class="habit-name" title="${escapeHtml(h.label)}">${escapeHtml(h.label)}</span>${streakBadgeHtml(h.id)}<button type="button" class="habit-count${weekDone ? " done" : ""}" data-target="${h.id}" title="Wochenziel aendern">${weekDone ? "✓ " : ""}${doneCount}/${target}</button></div>
+          <div class="habit-label"><i class="habit-dot" style="--habit-color:${habitColorOf(h)}"></i><span class="habit-name" title="${escapeHtml(h.label)}">${escapeHtml(h.label)}</span>${streakBadgeHtml(h)}<button type="button" class="habit-count${weekDone ? " done" : ""}" data-target="${h.id}" title="Wochenziel aendern">${weekDone ? "✓ " : ""}${doneCount}/${target}</button></div>
           <div class="habit-days">${cells}</div>
           <button type="button" class="habit-remove" data-remove="${h.id}" aria-label="Entfernen">×</button>
         </div>`;
@@ -3531,7 +3530,7 @@
           return daycellHtml({ habitId: h.id, key, done, auto: !done && isAutoDone(h, key, autoCache), today: key === todayK, colorIdx: h.color, label: h.label });
         }).join("");
         return `<div class="habit-month-row">
-          <div class="habit-month-title"><i class="habit-dot" style="--habit-color:${habitColorOf(h)}"></i>${escapeHtml(h.label)}${streakBadgeHtml(h.id)}</div>
+          <div class="habit-month-title"><i class="habit-dot" style="--habit-color:${habitColorOf(h)}"></i>${escapeHtml(h.label)}${streakBadgeHtml(h)}</div>
           <div class="habit-month-grid">${blanks}${cells}</div>
         </div>`;
       })
@@ -3605,7 +3604,7 @@
           )
           .join("");
         return `<div class="habit-year-row">
-          <div class="habit-year-title"><i class="habit-dot" style="--habit-color:${habitColorOf(h)}"></i>${escapeHtml(h.label)}${streakBadgeHtml(h.id)}</div>
+          <div class="habit-year-title"><i class="habit-dot" style="--habit-color:${habitColorOf(h)}"></i>${escapeHtml(h.label)}${streakBadgeHtml(h)}</div>
           <div class="habit-year-scroll">
             <div class="habit-year-months">${monthLabels}</div>
             <div class="habit-year-grid">${cells}</div>

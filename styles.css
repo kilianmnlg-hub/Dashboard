@@ -977,7 +977,7 @@ svg.links line.lit { stroke-width: 1.6; }
   color: var(--text-faint); font-weight: 500; flex-shrink: 0;
   border: none; background: none; padding: 2px 5px; border-radius: var(--r); cursor: pointer;
 }
-/* Arcade-Badge fuer Habit-Serien ab 7 Tagen (siehe streakBadgeHtml() in script.js). */
+/* Arcade-Badge fuer Habit-Serien: erfuellte Wochen in Folge (siehe streakBadgeHtml() in script.js). */
 .streak-badge {
   display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;
   background: var(--surface-3); border: 1.5px solid var(--text); border-radius: var(--r); padding: 1px 5px;

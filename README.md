@@ -601,10 +601,10 @@ Speichern mitgeschrieben). Ein kleines Farbquadrat vor dem Namen zeigt sie in al
 **Wochen zurückblättern:** Über der Wochenansicht stehen ‹ und › (Diese Woche, Letzte Woche, dann Datumsbereich), damit man z.B. am Montag den Sonntag davor noch
 abhaken kann. **Löschen** (×) fragt erst nach, weil sonst die Gewohnheit samt allen Haken sofort weg (und in der Cloud) wäre.
 
-**Streak-Badge:** Läuft eine Gewohnheit 7 Tage oder länger am Stück (Wochenenden/Lücken
-brechen die Serie), erscheint neben dem Namen ein kleines Badge mit der Streak-Länge — in
-allen drei Ansichten (Woche/Monat/Jahr). Ist der heutige Tag noch nicht abgehakt, zählt die
-Serie trotzdem ab gestern weiter, statt sofort auf 0 zu springen.
+**Streak-Badge (Wochenserie):** Gezählt werden Wochen, nicht Tage: wie viele Wochen (Mo bis So) hintereinander das Wochenziel
+erreicht wurde (nur selbst abgehakte Tage). Ab der ersten erfüllten Woche erscheint neben dem Namen ein kleines Badge mit
+dieser Zahl, in allen drei Ansichten (Woche/Monat/Jahr). Die laufende Woche zählt, sobald das Ziel erreicht ist; vorher
+bricht sie die Serie nicht. Gerechnet wird immer mit dem aktuellen Wochenziel, auch für ältere Wochen.
 
 **Speicherung: nur Cloud.** Der Habit-Stand liegt ausschließlich in `habits-data.json`
 im Repo — nichts davon wird im Browser gespeichert (Details im Abschnitt "Cloud-only"
@@ -813,7 +813,7 @@ Wisch-Helfer in `shopping.js`) und speichert nichts. Es gilt weiterhin: alle Nut
   Einkaufswagen, Buch). Die Business-Karten haben bewusst keine Symbole, nur einen Farbbalken oben.
 - **Brain-Karte:** Die Bereiche sind Pixel-Kacheln mit Symbol, verbunden durch gestrichelte, wandernde Wege (kein 3D-Kippen mehr).
 - **Ziele:** Die Ringe der Ziele bestehen aus 24 Pixel-Blöcken, die beim
-  Laden nacheinander aufleuchten. Balkendiagramme sind aus gestapelten Pixel-Blöcken aufgebaut. Habit-Serien ab 7 Tagen
+  Laden nacheinander aufleuchten. Balkendiagramme sind aus gestapelten Pixel-Blöcken aufgebaut. Erfüllte Habit-Wochen in Folge
   zeigen das Flammen-Badge.
 - **Level oben in der Leiste:** "LVL 5" mit zehn Kästchen bis zum nächsten Level, daneben die XP ("37 / 120 XP"). Der Level kommt aus dem
   Punktesystem, siehe "Level-System" weiter unten.
