@@ -1,7 +1,7 @@
 # Kilian – Dashboard
 
 Statisches HTML/CSS/JS-Dashboard mit Überblick über Bricklink, Bricks On The Floor,
-The Brainwalkers, 2026-Ziele, Zeittracker, Google Kalender und Tages-To-Do. Installierbar
+The Brainwalkers, Jahresziele, Zeittracker, Google Kalender und Tages-To-Do. Installierbar
 als PWA ("Zum Homescreen hinzufügen"). Keine Frameworks, kein Build-Schritt.
 
 ## Dateien
@@ -26,6 +26,7 @@ als PWA ("Zum Homescreen hinzufügen"). Keine Frameworks, kein Build-Schritt.
 - `.github/workflows/check-prices.yml` — regelmäßige Kontrolle des Preis-Checks alle 2 Stunden und auf Knopfdruck (schreibt `data.js` nur bei einer Änderung), siehe Abschnitt "Shop-Radar"
 - `boot.js` — startet `script.js`, sobald die privaten Daten geladen sind (eigene Datei, damit `index.html` keine eingebetteten Skripte braucht)
 - `scripts/lib/datafile.mjs` — liest `data.js` als Daten (JSON), ohne sie auszuführen
+- `scripts/lib/goalplan.mjs` — Zielplan: Ziele für das nächste Jahr im Voraus festlegen, Wechsel zum Stichtag, Stände aus den Rohzahlen (siehe Abschnitt "Ziele für das nächste Jahr (Zielplan)")
 - `scripts/lib/uploads.mjs` — Vergleich der abgerufenen Videos mit dem letzten Stand (welches Video ist neu?), ohne Node-Abhängigkeiten
 - `manifest.webmanifest`, `icon-*.png`, `sw.js` — machen das Dashboard als PWA installierbar
 - `scenery.js` — Pixel-Dschungel: das animierte Pixelbild hinter der Brain-Karte (und als Streifen über einigen Bereichen) mit den Easter Eggs (siehe Abschnitt "Pixel-Dschungel")
@@ -134,7 +135,8 @@ das startet einen lokalen Server auf `http://localhost:8934/`.
 | Views/Wiedergabezeit/Umsatz (28 Tage) | — | ❌ manuell (siehe unten, warum) |
 | Ungelesene Bricklink-Nachrichten (nur Nachrichten zu Bestellungen) | Bricklink API + dein Abhaken im Dashboard | ✅ automatisch, siehe Abschnitt "Ungelesene Nachrichten" |
 | Bricklink Store-Besuche, Feedback gesamt, Drive-Thru-Mails, Ohne Feedback | — | ❌ manuell (siehe unten, warum) |
-| Ziel-Fortschritt (Umsatz) | — | ❌ manuell |
+| Ziel-Fortschritt (YouTube-Umsatz pro Monat) | — | ❌ manuell |
+| Ziele aus Rohzahlen: Lots im Shop, Minifiguren-Lots, Bricklink-Jahresumsatz (nur im Zielplan) | Bricklink API | ✅ automatisch, siehe Abschnitt "Ziele für das nächste Jahr (Zielplan)" |
 | Nächste Video-Idee | — | eigene Notiz, ✅ Cloud-Sync über Sync-Button (siehe unten) |
 | Nächste Prüfung/Abgabe (Studium) | — | eigene Notiz, ✅ Cloud-Sync über Sync-Button (siehe unten) |
 | Tages-To-Do | — | eigene Notiz, ✅ Cloud-Sync über Sync-Button (siehe unten) |
@@ -405,6 +407,33 @@ Syncs läuft normal weiter — die TikTok-Zahl bleibt dann einfach auf dem letzt
 bis du sie in `data.js` von Hand nachträgst oder das Skript anpasst. Falls du stattdessen
 die offizielle TikTok-API willst: [developers.tiktok.com](https://developers.tiktok.com)
 → App registrieren → Review abwarten (kann mehrere Tage dauern) → Login Kit/Display API.
+
+**Ab 2027 ohne TikTok-Ziel:** Der Fetcher arbeitet nur, solange es ein Ziel mit der `id` `tiktok-follower` gibt. Ohne dieses Ziel überspringt er den Abruf
+(Log-Zeile "Kein TikTok-Ziel vorhanden", keine Anfrage an TikTok). Der Zielplan für 2027 enthält es nicht mehr.
+
+## Ziele für das nächste Jahr (Zielplan)
+
+Die Ziele des nächsten Jahres lassen sich im Voraus festlegen und gelten erst ab einem Stichtag. In `data.js` (privates Repo) liegt dafür neben `goals` das Feld
+`goalPlan`: `{ "from": "2027-01-01", "goals": [ ... ] }`, jedes Ziel mit denselben Feldern wie in `goals` (`id`, `label`, `project`, `current`, `target`, `unit`, `due`,
+optional `note` und `source`). Bis zum Stichtag ändert sich im Dashboard nichts.
+
+- **Wechsel um Mitternacht (Berlin):** Ab `from` zeigt die Seite sofort die Ziele des Plans (`private.js`, `PrivateData.applyGoalPlan`, nur im Arbeitsspeicher). Festgeschrieben wird der
+  Wechsel vom nächsten Sync-Lauf, auch vom stündlichen Schnellcheck: `applyGoalPlan` in `scripts/lib/goalplan.mjs` läuft in `sync-all.mjs` vor allen Abrufen. Es ersetzt `goals` durch die Ziele
+  des Plans, legt die alten Ziele mit ihrem Endstand in `goalHistory` (`[{ until, goals }]`) ab und löscht `goalPlan`. Eine `id`, die es schon gab, behält ihren Stand (`current`),
+  neue Ziele starten mit dem Wert aus dem Plan. Ein fehlerhafter Plan (kein `from`, Ziel ohne Zielwert oder Frist, doppelte `id` ...) wird nicht übernommen: der Sync meldet es im Log
+  (`[zielplan] ...`), alles bleibt wie es ist.
+- **Stände bleiben frisch:** `refreshGoalValues` (ebenfalls `goalplan.mjs`, bei jedem Lauf nach den Abrufen) rechnet die Stände aus den Rohzahlen nach, auch für die Ziele im Plan, damit sie
+  am Stichtag schon stimmen. `bricklink-lots` = Lots im Shop (sichtbar plus Stockroom: `bricklinkInventory.lots + stockroomLots`), `bricklink-minifig-lots` = Minifiguren-Lots (`bricklinkInventory.minifigLots`,
+  neu, zählt alle Lots mit Menge über 0), `bricklink-umsatz` = Bestellsumme des Jahres der Frist (`bricklinkRevenue.yearTotals`, neu: Summe je Kalenderjahr für das Vorjahr und das laufende Jahr,
+  Stornierte nicht). Abos, Videos und Teile kommen weiter von den Fetchern (`youtube.mjs` zählt Longform-Videos je Jahr über die `id` `<kanal>-longform-<Jahr>`, `bricklink.mjs` die Teile in
+  `bricklink-parts`), Gym zählt die Seite selbst.
+- **Gewohnheiten als Quelle:** Ein Ziel mit `"source": "habit:<id>"` (z.B. `habit:gym`) zählt live aus dem Habit-Tracker: jeder abgehakte Tag im Jahr der Frist ist ein Besuch, auch die vom Training
+  automatisch gesetzten Haken. Die Karte rechnet nach jedem Haken neu (Tempo je Woche aus den Haken der letzten 28 Tage im Zieljahr).
+- **Belohnungen je Jahr:** Für Ziele mit Frist nach 2026 gelten XP und Meilenstein-Hinweise je Jahr (Schlüssel `<id>@<Jahr>`, `goalKey` in `script.js`), damit ein Ziel mit gleicher `id` im neuen Jahr
+  neu belohnt wird. Die erste Begegnung mit einem Ziel merkt sich nur den Stand, ohne Hinweis.
+- **Überschrift und Tempo:** "Ziele bis Ende <Jahr>" nimmt das Jahr der spätesten Frist. Die Karten `bricklink-lots` (Ø der letzten vier vollen Wochen neu eingestellter Lots,
+  `bricklinkInventory.weekly[].listed`, Verkäufe nicht eingerechnet) und `bricklink-umsatz` (Ø Wochenumsatz der letzten vier vollen Wochen, `bricklinkRevenue.weekly`) zeigen wie die Teile
+  AKTUELL und PROGNOSE.
 
 ## Upload-Rhythmus-Ampel
 

@@ -24,6 +24,11 @@ async function fetchFollowerCount(handle) {
 }
 
 export async function fetchTikTok(currentData) {
+  // Ohne TikTok-Ziel (ab 2027 gibt es keins mehr) gibt es nichts zu aktualisieren: dann auch kein Abruf der Profilseite
+  if (!Array.isArray(currentData.goals) || !currentData.goals.some((g) => g.id === GOAL_ID)) {
+    console.log("[tiktok] Kein TikTok-Ziel vorhanden — übersprungen.");
+    return null;
+  }
   try {
     const followerCount = await fetchFollowerCount(TIKTOK_HANDLE);
     console.log(`[tiktok] @${TIKTOK_HANDLE}: ${followerCount} Follower`);

@@ -23,6 +23,7 @@ import { uploadsKey } from "./lib/uploads.mjs";
 import { fetchTikTok } from "./fetchers/tiktok.mjs";
 import { fetchBricklink, fetchBricklinkPrices } from "./fetchers/bricklink.mjs";
 import { parseDataJs } from "./lib/datafile.mjs";
+import { applyGoalPlan, refreshGoalValues, berlinDate } from "./lib/goalplan.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Die Daten liegen im PRIVATEN Repo; der Workflow checkt es nach ./private aus und setzt DATA_DIR. Ohne DATA_DIR (lokaler Lauf) gilt der Ordner dieses Repos.
@@ -77,6 +78,16 @@ async function main() {
   let changed = false;
   const succeeded = {};
 
+  // Zielplan (data.goalPlan, siehe lib/goalplan.mjs): ab dem Stichtag (deutsche Zeit) ersetzt er die Ziele. Das passiert in jedem Lauf VOR den Abrufen
+  // (auch beim stuendlichen Schnellcheck), damit schon die Abrufe die neuen Ziele fuellen und der Wechsel nicht bis zum Tagessync wartet. Ein fehlerhafter
+  // Plan wird nicht uebernommen (die alten Ziele bleiben) und hier im Protokoll gemeldet; im Protokoll (oeffentliches Repo) stehen nur Namen, keine Zahlen.
+  const plan = applyGoalPlan(DASHBOARD_DATA, berlinDate());
+  if (plan.problems) console.error("[zielplan] Plan wird nicht uebernommen: " + plan.problems.join("; "));
+  if (plan.applied) {
+    console.log(`[zielplan] ${plan.count} Ziele ab ${plan.from} uebernommen.`);
+    changed = true;
+  }
+
   // Nacheinander statt parallel, und jeder Patch wird sofort in DASHBOARD_DATA gemergt,
   // bevor der nächste Fetcher startet. Wichtig, weil sowohl youtube.mjs als auch
   // tiktok.mjs das goals-Array lesen und schreiben — liefen sie parallel gegen denselben
@@ -105,14 +116,17 @@ async function main() {
     }
   }
 
+  // Ziele, deren Stand sich aus den frisch abgerufenen Rohzahlen ergibt (Lots, Umsatz im Jahr, Einnahmen-Schätzung), auch im vorbereiteten Plan
+  refreshGoalValues(DASHBOARD_DATA);
+
   if (!changed) {
     if (ONLY_PRICES) console.log("Preis-Check: nichts zu speichern — data.js bleibt unverändert.");
     else console.warn("Keine einzige Datenquelle war erreichbar/konfiguriert — data.js bleibt unverändert.");
     return;
   }
 
-  // Schnellcheck: nur schreiben, wenn ein neues Video dazugekommen ist (die Liste der Video-IDs hat sich geändert)
-  if (ONLY_UPLOADS && uploadsKey(DASHBOARD_DATA.business, UPLOAD_CHANNEL_KEYS) === uploadsBefore) {
+  // Schnellcheck: nur schreiben, wenn ein neues Video dazugekommen ist (die Liste der Video-IDs hat sich geändert) oder der Zielplan gerade gegriffen hat
+  if (ONLY_UPLOADS && !plan.applied && uploadsKey(DASHBOARD_DATA.business, UPLOAD_CHANNEL_KEYS) === uploadsBefore) {
     console.log("Keine neuen Videos — data.js bleibt unverändert.");
     return;
   }
@@ -144,6 +158,7 @@ async function main() {
 // (für die Wochenvergleich-Trendpfeile) werden automatisch von scripts/sync-all.mjs
 // überschrieben (täglich per GitHub Actions oder manuell über den Sync-Button im
 // Dashboard bzw. "node scripts/sync-all.mjs").
+// goalPlan (die Ziele des nächsten Jahres, ab "from" gültig) gilt ab dem Stichtag automatisch (lib/goalplan.mjs); die alten Ziele landen dann in goalHistory.
 // Alles andere (goals-Zieltexte, restliche business-Felder, uploadRhythmDays) von
 // Hand pflegen. Siehe README.md für Details.
 

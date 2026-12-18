@@ -21,6 +21,34 @@
     return JSON.parse(s.slice(m.index + m[0].length - 1, end + 2));
   };
 
+  /* Zielplan (data.goalPlan, siehe scripts/lib/goalplan.mjs): ab dem Stichtag (deutsche Zeit) gelten die Ziele des Plans. Der Sync schreibt das spaeter fest in
+     data.js; bis dahin (und falls er haengt) rechnet die Seite es selbst, damit der Wechsel genau am Stichtag passiert. Gleiche Regeln wie im Sync: Ziele mit
+     derselben id behalten ihren Stand, neue starten mit dem "current" des Plans; ein fehlerhafter Plan wird ignoriert (die alten Ziele bleiben). */
+  P.berlinToday = function (now) {
+    var parts = {};
+    new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" })
+      .formatToParts(now || new Date()).forEach(function (x) { parts[x.type] = x.value; });
+    return parts.year + "-" + parts.month + "-" + parts.day;
+  };
+  P.applyGoalPlan = function (D, today) {
+    var plan = D && D.goalPlan, day = /^\d{4}-\d{2}-\d{2}$/, ids = {};
+    if (!plan || !day.test(plan.from || "") || !Array.isArray(plan.goals) || !plan.goals.length) return false;
+    var ok = plan.goals.every(function (g) {
+      if (!g || typeof g.id !== "string" || !g.id || ids[g.id] || typeof g.label !== "string" || !g.label || typeof g.unit !== "string") return false;
+      ids[g.id] = true;
+      return typeof g.target === "number" && g.target > 0 && day.test(g.due || "") && (g.current === undefined || typeof g.current === "number");
+    });
+    if (!ok || !day.test(today || "") || today < plan.from) return false;
+    var before = {};
+    (Array.isArray(D.goals) ? D.goals : []).forEach(function (g) { if (g && typeof g.current === "number") before[g.id] = g.current; });
+    D.goals = plan.goals.map(function (g) {
+      var c = Object.assign({}, g);
+      c.current = typeof before[g.id] === "number" ? before[g.id] : typeof g.current === "number" ? g.current : 0;
+      return c;
+    });
+    return true;
+  };
+
   function setCloud(state, text) {
     try {
       document.body.dataset.cloud = state;
@@ -83,6 +111,7 @@
     var D = null;
     try { D = P.parse(await res.text()); } catch (e) { /* unten gemeldet */ }
     if (!D || typeof D !== "object") { P.error = "data"; showProblem("data.js nicht lesbar", "Die Datei im privaten Projekt ist leer oder kaputt (sie muss reines JSON sein).", false); return; }
+    try { P.applyGoalPlan(D, P.berlinToday()); } catch (e) { /* ein kaputter Plan darf den Start nie aufhalten */ }
     window.DASHBOARD_DATA = D;
     /* damit script.js weiss, wo die Daten-Dateien liegen: die Besitzer-Angaben des Daten-Projekts */
     D.github = Object.assign({ owner: P.owner }, D.github || {}, { dataOwner: P.owner, dataRepo: P.repo });

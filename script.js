@@ -247,6 +247,12 @@
       /* Speicher voll oder gesperrt: nur die Merkhilfe geht verloren */
     }
   };
+  // Schluessel eines Ziels fuer Belohnung (XP) und Meilenstein-Toasts. Ziele ab 2027 tragen das Jahr ihrer Frist ("bricks-abos@2027"), damit dasselbe Ziel im
+  // neuen Jahr von vorn zaehlt (neues Jahresziel = neue Belohnung, neue Toasts); bis 2026 bleibt es die reine id, damit nichts doppelt belohnt wird oder verloren geht.
+  const goalKey = (g) => {
+    const y = parseInt(String((g && g.due) || "").slice(0, 4), 10);
+    return y > 2026 ? `${g.id}@${y}` : g.id;
+  };
 
   let milestoneToastQueue = [];
   let milestoneToastBusy = false;
@@ -1595,7 +1601,8 @@
     bricksOnTheFloor: "var(--accent-bricks)",
     brainwalkers: "var(--accent-brainwalkers)",
     bricklink: "var(--accent-bricklink)",
-    tiktok: "var(--accent-tiktok)"
+    tiktok: "var(--accent-tiktok)",
+    gym: "var(--accent-privat)"
   };
 
   const daysUntil = (iso) => {
@@ -1643,10 +1650,31 @@
   // Longform-Jahresziele ("bricks-longform-<Jahr>", "brainwalkers-longform-<Jahr>") gehoeren zum jeweiligen Kanal
   const videoGoalBiz = (id) => (/^bricks-longform-\d{4}$/.test(id) ? "bricksOnTheFloor" : /^brainwalkers-longform-\d{4}$/.test(id) ? "brainwalkers" : null);
   // Ziele, deren Tempo pro Woche angezeigt wird (wie im Shop-Radar und bei den Videos), alle anderen pro Tag
-  const WEEKLY_PACE_GOALS = new Set(["bricklink-parts"]);
+  const WEEKLY_PACE_GOALS = new Set(["bricklink-parts", "bricklink-lots", "bricklink-umsatz"]);
+  // Ø je Tag ueber die letzten vier vollen Kalenderwochen aus einer Wochenliste ([{ weekStart: "JJJJ-MM-TT" (Montag), <feld> }], Wochen ohne Eintrag zaehlen 0);
+  // null, wenn die Liste so weit nicht zurueckreicht (from = erster vollstaendiger Tag der Liste). Eigene Datumsrechnung, weil dateKey weiter unten erst spaeter steht.
+  function fullWeeksPerDay(list, field, from) {
+    if (!Array.isArray(list) || !list.length) return null;
+    const pad = (n) => String(n).padStart(2, "0"), byKey = {};
+    list.forEach((w) => { if (w && typeof w.weekStart === "string") byKey[w.weekStart] = Number(w[field]) || 0; });
+    const first = from || Object.keys(byKey).sort()[0];
+    const mon = new Date();
+    mon.setHours(12, 0, 0, 0);
+    mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
+    let sum = 0;
+    for (let i = 1; i <= 4; i++) {
+      const d = new Date(mon);
+      d.setDate(d.getDate() - 7 * i);
+      const k = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      if (!first || k < first) return null;
+      sum += byKey[k] || 0;
+    }
+    return sum / 28;
+  }
   // Bricklink-Teile: die Rechnung des Wochenziels aus dem Shop-Radar (Schnitt, Wochenziel), damit Karte und Radar dieselben Zahlen zeigen; sonst null
   const shopPlanFor = (goal) => (goal.id === "bricklink-parts" ? window.ShopRadarCalc?.partsPlan?.(data.bricklinkInventory, goal, new Date()) || null : null);
   function goalPacePerDay(goal) {
+    if (habitGoalId(goal)) return habitGoalPacePerDay(goal);
     const key = HISTORY_KEY_BY_GOAL[goal.id];
     const hist = key ? data.metricsHistory?.[key] : null;
     if (hist && hist.length >= 2) {
@@ -1660,6 +1688,8 @@
     }
     const plan = shopPlanFor(goal);
     if (plan && plan.avg4 !== null) return plan.avg4 / 7;
+    if (goal.id === "bricklink-lots") return fullWeeksPerDay(data.bricklinkInventory?.weekly, "listed");
+    if (goal.id === "bricklink-umsatz") return fullWeeksPerDay(data.bricklinkRevenue?.weekly, "total", data.bricklinkRevenue?.weeklyFrom);
     const biz = data.business?.[videoGoalBiz(goal.id)];
     if (biz?.uploadRhythmDays) return 1 / biz.uploadRhythmDays;
     return null;
@@ -1667,8 +1697,10 @@
   function goalRealityHtml(goal, remaining) {
     if (goal.current >= goal.target) return `<div class="goal-reality"><span class="gr-tag good">ERREICHT</span></div>`;
     if (remaining <= 0) return `<div class="goal-reality"><span class="gr-tag bad">FRIST ABGELAUFEN</span></div>`;
-    const weekly = goal.unit === "Videos" || WEEKLY_PACE_GOALS.has(goal.id);
-    const k = weekly ? 7 : 1, unit = weekly ? "/Woche" : "/Tag";
+    const weekly = goal.unit === "Videos" || WEEKLY_PACE_GOALS.has(goal.id) || !!habitGoalId(goal);
+    // Ziele in Euro (Summe, nicht "€/Monat"): das Zeichen steht hinter den Zahlen der Zeilen
+    const eur = goal.unit === "€" ? " €" : "";
+    const k = weekly ? 7 : 1, unit = eur + (weekly ? "/Woche" : "/Tag");
     const fmtRate = (v) => (v < 20 ? fmtDE.format(Math.round(v * 10) / 10) : fmtDE.format(Math.round(v)));
     // Bricklink-Teile: nötig ist das Wochenziel aus dem Shop-Radar, sonst der Rest geteilt durch die Zeit bis zur Frist
     const plan = shopPlanFor(goal);
@@ -1679,10 +1711,12 @@
     const proj = goal.current + Math.max(0, pace) * remaining, ratio = proj / goal.target;
     const [label, cls] = ratio >= 0.97 ? ["AUF KURS", "good"] : ratio >= 0.9 ? ["KNAPP DAHINTER", "warn"] : ratio >= 0.7 ? ["DAHINTER", "warn"] : ["ZU WEIT WEG", "bad"];
     const lit = Math.max(pace > 0 ? 1 : 0, Math.min(20, Math.round((Math.max(0, pace) / need) * 20)));
-    const paceTip = goal.id === "bricklink-parts" ? ' title="Ø der letzten 4 vollen Wochen neu eingestellte Teile, wie im Shop-Radar (Verkäufe nicht eingerechnet)"' : "";
+    const paceTip = goal.id === "bricklink-parts" ? ' title="Ø der letzten 4 vollen Wochen neu eingestellte Teile, wie im Shop-Radar (Verkäufe nicht eingerechnet)"'
+      : goal.id === "bricklink-lots" ? ' title="Ø der letzten 4 vollen Wochen neu eingestellte Lots (Verkäufe nicht eingerechnet)"'
+      : goal.id === "bricklink-umsatz" ? ' title="Ø Umsatz der letzten 4 vollen Wochen (Bestellungen laut Bricklink)"' : "";
     return `<div class="goal-reality">${needRow}
       <div class="gr-row gr-${cls}"><span class="gr-l"${paceTip}>AKTUELL</span><div class="gr-blk">${Array.from({ length: 20 }, (_, i) => `<i class="${i < lit ? "on" : ""}"></i>`).join("")}</div><b>${fmtRate(Math.max(0, pace) * k)}${unit}</b></div>
-      <div class="gr-row gr-${cls}"><span class="gr-l" title="Prognose zum ${fmtDate(goal.due)}">PROGNOSE</span><span class="gr-tag ${cls}">${label}</span><b title="Stand zum ${fmtDate(goal.due)}">${fmtDE.format(Math.round(proj))}</b></div></div>`;
+      <div class="gr-row gr-${cls}"><span class="gr-l" title="Prognose zum ${fmtDate(goal.due)}">PROGNOSE</span><span class="gr-tag ${cls}">${label}</span><b title="Stand zum ${fmtDate(goal.due)}">${fmtDE.format(Math.round(proj))}${eur}</b></div></div>`;
   }
 
   const goalsGrid = document.getElementById("goalsGrid");
@@ -1692,8 +1726,52 @@
   // uebernehmen und erst ab der naechsten wirklich neuen 10%-Marke einen Toast zeigen.
   const isFirstMilestoneRun = localStorage.getItem(GOAL_MILESTONE_KEY) === null;
   const goalMilestonesSeen = loadGoalMilestonesSeen();
-  let goalMilestonesChanged = false;
-  data.goals.forEach((goal) => {
+  // Bei jeder NEU ueberschrittenen 10%-Marke (60, 70, 80, ...) einen "Level Up"-Toast anstossen - nicht erst beim finalen Erreichen. Die erste Begegnung mit einem
+  // Ziel (neues Ziel, neues Jahr) merkt sich den Stand nur still als Basis: Fortschritt, der nicht neu ist, loest keinen Toast aus.
+  function checkGoalMilestone(goal, pct) {
+    const key = goalKey(goal), decile = Math.floor(pct / 10) * 10, seen = goalMilestonesSeen[key];
+    if (seen === undefined) {
+      goalMilestonesSeen[key] = decile >= 10 ? decile : 0;
+      saveGoalMilestonesSeen(goalMilestonesSeen);
+    } else if (decile >= 10 && decile > seen) {
+      goalMilestonesSeen[key] = decile;
+      saveGoalMilestonesSeen(goalMilestonesSeen);
+      if (!isFirstMilestoneRun) queueMilestoneToast(`${decile}% ERREICHT!`, goal.label);
+    }
+  }
+
+  // Ziele mit "source": "habit:<id>" (z.B. Gym-Besuche) zaehlen live aus dem Habit-Tracker: jeder abgehakte Tag im Jahr der Frist ist ein Besuch (Haken von Hand
+  // oder vom Training). Der Stand steht erst fest, wenn der Habit-Tracker geladen ist (liveGoalsReady, gesetzt von refreshLiveGoalCards); vorher zeigt die Karte
+  // den Wert aus data.js und rechnet kein Tempo.
+  const habitGoalId = (goal) => {
+    const m = /^habit:([\w-]+)$/.exec((goal && goal.source) || "");
+    return m ? m[1] : null;
+  };
+  function habitGoalCount(goal) {
+    const hid = habitGoalId(goal), year = String((goal && goal.due) || "").slice(0, 4);
+    if (!hid || !/^\d{4}$/.test(year)) return null;
+    const log = habitState.log || {};
+    return Object.keys(log).filter((day) => day.startsWith(year + "-") && log[day] && log[day][hid]).length;
+  }
+  // Tempo: Haken je Tag in den letzten 28 Tagen, nur Tage des Zieljahres; unter 7 Tagen Zeitraum ist es noch nicht aussagekraeftig
+  function habitGoalPacePerDay(goal) {
+    const hid = habitGoalId(goal);
+    if (!hid || !liveGoalsReady) return null;
+    const year = String(goal.due).slice(0, 4), log = habitState.log || {}, d = new Date();
+    d.setHours(12, 0, 0, 0);
+    let n = 0, span = 0;
+    for (let i = 0; i < PACE_WINDOW_DAYS; i++, d.setDate(d.getDate() - 1)) {
+      const k = dateKey(d);
+      if (!k.startsWith(year + "-")) continue;
+      span++;
+      if (log[k] && log[k][hid]) n++;
+    }
+    return span >= 7 ? n / span : null;
+  }
+  const goalCardEls = new Map(); // Ziel -> seine Karte in goalsGrid (zum Austauschen der Live-Ziele)
+  let liveGoalsReady = false;
+
+  function buildGoalCard(goal) {
     const accent = accentByProject[goal.project] || "var(--accent-goal)";
     const pct = Math.max(0, Math.min(100, (goal.current / goal.target) * 100));
     const remaining = daysUntil(goal.due);
@@ -1728,20 +1806,41 @@
         ${trend !== null ? `<div class="goal-trend">${renderTrendBadge(trend, goal.unit)}</div>` : ""}
       `;
 
-      // Bei jeder NEU ueberschrittenen 10%-Marke (60, 70, 80, ...) einen "Level Up"-Toast
-      // anstossen - nicht erst beim finalen Erreichen. Marken unter 10% werden bewusst
-      // ignoriert (sonst wuerde quasi jedes frisch angelegte Ziel sofort einen Toast ausloesen).
-      const decile = Math.floor(pct / 10) * 10;
-      if (decile >= 10 && decile > (goalMilestonesSeen[goal.id] || 0)) {
-        goalMilestonesSeen[goal.id] = decile;
-        goalMilestonesChanged = true;
-        if (!isFirstMilestoneRun) queueMilestoneToast(`${decile}% ERREICHT!`, goal.label);
-      }
+      // Meilenstein-Toast (siehe checkGoalMilestone); Live-Ziele erst, wenn ihr Stand aus dem Habit-Tracker feststeht
+      if (liveGoalsReady || !habitGoalId(goal)) checkGoalMilestone(goal, pct);
     }
-    goalsGrid.appendChild(card);
     if (!goal.isMilestone) animateGauge(card.querySelector(".gauge"), pct, accent);
+    card.dataset.ready = liveGoalsReady ? "1" : "0";
+    return card;
+  }
+  data.goals.forEach((goal) => {
+    const card = buildGoalCard(goal);
+    goalsGrid.appendChild(card);
+    goalCardEls.set(goal, card);
   });
-  if (goalMilestonesChanged) saveGoalMilestonesSeen(goalMilestonesSeen);
+  // Ueberschrift der Sektion: das Jahr der spaetesten Frist (steht in index.html fest auf dem laufenden Jahr, ab dem Zielwechsel zeigt sie das neue)
+  (function () {
+    const h = document.getElementById("ziele-h"), real = (data.goals || []).filter((g) => !g.isMilestone), list = real.length ? real : data.goals || [];
+    const years = list.map((g) => parseInt(String(g.due || "").slice(0, 4), 10)).filter((y) => y >= 2000);
+    const node = h && Array.from(h.childNodes).find((n) => n.nodeType === 3 && /Ziele bis Ende \d{4}/.test(n.nodeValue));
+    if (node && years.length) node.nodeValue = node.nodeValue.replace(/\d{4}/, String(Math.max.apply(null, years)));
+  })();
+  // Live-Ziele neu rechnen und ihre Karte an derselben Stelle austauschen (wie beim Studium-Countdown unten). Ruft renderHabits() nach jedem Haken und nach dem
+  // Laden aus der Cloud auf; der erste Aufruf ersetzt die vorlaeufigen Karten aus dem Start.
+  function refreshLiveGoalCards() {
+    liveGoalsReady = true;
+    (data.goals || []).forEach((goal) => {
+      const n = habitGoalCount(goal);
+      if (n === null) return;
+      const old = goalCardEls.get(goal);
+      if (old && old.dataset.ready === "1" && n === goal.current) return;
+      goal.current = n;
+      const card = buildGoalCard(goal);
+      if (old && old.parentNode) old.parentNode.replaceChild(card, old);
+      else goalsGrid.appendChild(card);
+      goalCardEls.set(goal, card);
+    });
+  }
 
   // ---------- Studium-Countdown (nächste Prüfung/Abgabe) ----------
   // Bewusst klein — kein neuer "Privat"-Bereich, nur ein einzelner editierbarer Termin
@@ -3651,6 +3750,7 @@
     if (habitView === "week") renderHabitWeek();
     else if (habitView === "month") renderHabitMonth();
     else renderHabitYear();
+    refreshLiveGoalCards(); // Ziele, die aus den Haken zaehlen (z.B. Gym-Besuche)
   }
 
   renderHabits();
@@ -4424,12 +4524,12 @@
       if (!xpBoard) return;
       const reached = (data.goals || []).filter((g) => g.target > 0 && g.current >= g.target);
       if (!xpBoard.cloudHad()) {
-        xpBoard.markGoalsSeen(reached.map((g) => g.id));
+        xpBoard.markGoalsSeen(reached.map((g) => goalKey(g)));
         return;
       }
       reached.forEach((g) => {
-        if (xpBoard.hasGoal(g.id)) return;
-        if (xpBoard.claimGoal(g.id, !!g.isMilestone)) pixelBurst(document.getElementById("lvlBox"), "ZIEL ERREICHT!");
+        if (xpBoard.hasGoal(goalKey(g))) return;
+        if (xpBoard.claimGoal(goalKey(g), !!g.isMilestone)) pixelBurst(document.getElementById("lvlBox"), "ZIEL ERREICHT!");
       });
     });
 

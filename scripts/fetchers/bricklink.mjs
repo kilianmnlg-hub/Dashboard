@@ -511,15 +511,22 @@ export async function fetchBricklink(currentData, opts = {}) {
 
     const weeklyOrders = [];
     const monthlyOrders = [];
+    // Umsatz je Kalenderjahr (fuer Jahresziele wie "Bricklink-Umsatz 2027"): alle nicht stornierten Bestellungen seit Anfang des Vorjahres, unabhaengig vom
+    // Fenster der Wochen- und Monatsliste. Gleiche Betragsrechnung (grand_total) wie dort, das Jahr nach dem Bestelldatum (UTC, wie die Monatsschluessel).
+    const yearTotals = {};
+    const yearsFrom = new Date().getUTCFullYear() - 1;
 
     allOrders.forEach((o) => {
       if (seen.has(o.order_id)) return;
       seen.add(o.order_id);
       if (NON_REVENUE_STATUSES.includes(String(o.status).toUpperCase())) return;
       const orderedAt = new Date(o.date_ordered);
-      if (Number.isNaN(orderedAt.getTime()) || orderedAt < fetchCutoff) return;
+      if (Number.isNaN(orderedAt.getTime())) return;
 
       const amount = Number(o.cost?.grand_total ?? 0);
+      const orderYear = orderedAt.getUTCFullYear();
+      if (orderYear >= yearsFrom && Number.isFinite(amount)) yearTotals[orderYear] = (yearTotals[orderYear] || 0) + amount;
+      if (orderedAt < fetchCutoff) return;
       if (orderedAt >= weeksCutoff) weeklyOrders.push({ key: isoWeekStart(orderedAt), amount });
       if (orderedAt >= monthsCutoff) {
         monthlyOrders.push({ key: o.date_ordered.slice(0, 7), amount });
@@ -534,7 +541,8 @@ export async function fetchBricklink(currentData, opts = {}) {
     // weeklyFrom/monthlyFrom: ab wann die Listen vollständig sind (Wochen und Monate ohne Bestellung fehlen in weekly/monthly, sind aber keine Lücke)
     patch.bricklinkRevenue = {
       checkedAt: new Date().toISOString(), currency, weekly, monthly,
-      weeklyFrom: weeksCutoff.toISOString().slice(0, 10), monthlyFrom: monthsCutoff.toISOString().slice(0, 7)
+      weeklyFrom: weeksCutoff.toISOString().slice(0, 10), monthlyFrom: monthsCutoff.toISOString().slice(0, 7),
+      yearTotals: Object.fromEntries(Object.entries(yearTotals).map(([y, v]) => [y, Math.round(v * 100) / 100]))
     };
   } catch (err) {
     console.error("[bricklink] Umsatz-Trend übersprungen (filed-Abfrage fehlgeschlagen):", err.message);
