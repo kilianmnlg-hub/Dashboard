@@ -14,12 +14,17 @@
 //
 // Wichtig: Views/Wiedergabezeit/Umsatz der letzten 28 Tage stehen NICHT über diese API zur
 // Verfügung (das sind private Studio-Analytics-Daten, die einen OAuth-Login des Kanalinhabers
-// erfordern) und bleiben deshalb weiterhin manuell in data.js gepflegt.
+// erfordern) und bleiben deshalb weiterhin manuell in data.js gepflegt. Ausnahme Bricks On The Floor: Aus dem öffentlichen Aufrufzähler des Kanals (statistics.viewCount,
+// einmal am Tag gemerkt) schätzt lib/income.mjs die Aufrufe der letzten 28 Tage und mit 2 € je 1.000 Aufrufe die Einnahmen; sobald 28 Tage Verlauf da sind,
+// ersetzen diese Schätzwerte "Views (28 Tage)" und "Umsatz (28 Tage)" (business.bricksOnTheFloor.income, siehe README).
 
 import { markNewUploads, mergeUploadHistory } from "../lib/uploads.mjs";
+import { updateIncome } from "../lib/income.mjs";
+import { berlinDate } from "../lib/goalplan.mjs";
 
+// income: true = fuer diesen Kanal die Einnahmen aus dem Aufrufzaehler schaetzen (lib/income.mjs); The Brainwalkers hat keinen Studio-Zugriff auf Umsatzdaten und bleibt aussen vor
 const CHANNELS = [
-  { handle: "bricksonthefloor610", key: "bricksOnTheFloor", goalId: "bricks-abos", longformGoalPrefix: "bricks" },
+  { handle: "bricksonthefloor610", key: "bricksOnTheFloor", goalId: "bricks-abos", longformGoalPrefix: "bricks", income: true },
   { handle: "thebrainwalkers", key: "brainwalkers", goalId: "brainwalkers-abos", longformGoalPrefix: "brainwalkers" }
 ];
 export const UPLOAD_CHANNEL_KEYS = CHANNELS.map((c) => c.key);
@@ -49,6 +54,7 @@ async function fetchChannelStats(handle, apiKey) {
   return {
     subscriberCount: Number(item.statistics.subscriberCount),
     videoCount: Number(item.statistics.videoCount),
+    viewCount: Number(item.statistics.viewCount), // alle oeffentlichen Aufrufe des Kanals bisher (Grundlage der Einnahmen-Schaetzung)
     uploadsPlaylistId: item.contentDetails.relatedPlaylists.uploads
   };
 }
@@ -134,7 +140,7 @@ export async function fetchYouTube(currentData, { uploadsOnly = false } = {}) {
   const thisYear = new Date().getUTCFullYear();
   const historySince = new Date(Date.UTC(thisYear - 1, 0, 1));
 
-  for (const { handle, key, goalId, longformGoalPrefix } of CHANNELS) {
+  for (const { handle, key, goalId, longformGoalPrefix, income: withIncome } of CHANNELS) {
     try {
       const stats = await fetchChannelStats(handle, apiKey);
       const recent = await fetchRecentLongform(stats.uploadsPlaylistId, apiKey);
@@ -165,6 +171,19 @@ export async function fetchYouTube(currentData, { uploadsOnly = false } = {}) {
       );
       if (key === "brainwalkers") {
         biz.stats = biz.stats.map((s) => (s.label === "Videos" ? { ...s, value: String(stats.videoCount) } : s));
+      }
+      // Einnahmen-Schaetzung: Tagesstand des Aufrufzaehlers merken, daraus die letzten 28 Tage und die Monate (lib/income.mjs). Die von Hand gepflegten Kennzahlen
+      // "Views (28 Tage)" und "Umsatz (28 Tage)" ersetzt erst ein voller 28-Tage-Wert (nach 28 Tagen Verlauf); vorher bleiben sie, wie sie sind. Im Protokoll nur Anzahlen.
+      if (withIncome && Number.isFinite(stats.viewCount)) {
+        const inc = updateIncome(currentData.business[key]?.income, stats.viewCount, berlinDate());
+        biz.income = inc;
+        console.log(`[youtube] @${handle}: Aufrufzaehler gemerkt (${Object.keys(inc.views).length} Tage), ${inc.last28 === null ? "noch kein voller 28-Tage-Wert" : "28-Tage-Schaetzung erneuert"}.`);
+        if (inc.last28 !== null) {
+          const eur = inc.last28.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          biz.stats = biz.stats.map((s) =>
+            s.label === "Views (28 Tage)" ? { ...s, value: inc.last28Views.toLocaleString("de-DE") } : s.label === "Umsatz (28 Tage)" ? { ...s, value: `ca. ${eur} €` } : s
+          );
+        }
       }
       biz.lastUploadAt = lastUploadAt;
       if (recentUploads) biz.recentUploads = recentUploads;

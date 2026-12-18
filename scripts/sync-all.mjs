@@ -159,6 +159,7 @@ async function main() {
 // überschrieben (täglich per GitHub Actions oder manuell über den Sync-Button im
 // Dashboard bzw. "node scripts/sync-all.mjs").
 // goalPlan (die Ziele des nächsten Jahres, ab "from" gültig) gilt ab dem Stichtag automatisch (lib/goalplan.mjs); die alten Ziele landen dann in goalHistory.
+// business.bricksOnTheFloor.income (Tagesstände des Aufrufzählers und die daraus geschätzten Einnahmen, lib/income.mjs) schreibt der YouTube-Abruf; nur "rpm" (€ je 1.000 Aufrufe) pflegst du dort von Hand.
 // Alles andere (goals-Zieltexte, restliche business-Felder, uploadRhythmDays) von
 // Hand pflegen. Siehe README.md für Details.
 

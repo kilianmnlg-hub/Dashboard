@@ -27,6 +27,7 @@ als PWA ("Zum Homescreen hinzufügen"). Keine Frameworks, kein Build-Schritt.
 - `boot.js` — startet `script.js`, sobald die privaten Daten geladen sind (eigene Datei, damit `index.html` keine eingebetteten Skripte braucht)
 - `scripts/lib/datafile.mjs` — liest `data.js` als Daten (JSON), ohne sie auszuführen
 - `scripts/lib/goalplan.mjs` — Zielplan: Ziele für das nächste Jahr im Voraus festlegen, Wechsel zum Stichtag, Stände aus den Rohzahlen (siehe Abschnitt "Ziele für das nächste Jahr (Zielplan)")
+- `scripts/lib/income.mjs` — Einnahmen-Schätzung aus dem Aufrufzähler des Kanals (siehe Abschnitt "Einnahmen-Schätzung (YouTube)")
 - `scripts/lib/uploads.mjs` — Vergleich der abgerufenen Videos mit dem letzten Stand (welches Video ist neu?), ohne Node-Abhängigkeiten
 - `manifest.webmanifest`, `icon-*.png`, `sw.js` — machen das Dashboard als PWA installierbar
 - `scenery.js` — Pixel-Dschungel: das animierte Pixelbild hinter der Brain-Karte (und als Streifen über einigen Bereichen) mit den Easter Eggs (siehe Abschnitt "Pixel-Dschungel")
@@ -132,10 +133,11 @@ das startet einen lokalen Server auf `http://localhost:8934/`.
 | Preis-Check: Teile und Minifiguren mit starker Abweichung vom 6-Monats-Schnitt (Shop-Radar) | Bricklink API (Price Guide) | ✅ automatisch in Etappen, siehe Abschnitt "Shop-Radar" |
 | TikTok-Follower (@bricksonthefloor) | TikTok-Profilseite (Scrape) | ✅ automatisch, siehe Hinweis unten |
 | Wochenvergleich-Trendpfeile (Abos, Bricklink-Umsatz) | abgeleitet aus obigen Quellen | ✅ automatisch, siehe Hinweis unten |
-| Views/Wiedergabezeit/Umsatz (28 Tage) | — | ❌ manuell (siehe unten, warum) |
+| Views und Umsatz (28 Tage), Bricks On The Floor | YouTube Data API (Aufrufzähler des Kanals, Umsatz = 2 € je 1.000 Aufrufe) | ✅ als Schätzung, sobald 28 Tage Verlauf da sind, siehe Abschnitt "Einnahmen-Schätzung (YouTube)" |
+| Wiedergabezeit (28 Tage) | — | ❌ manuell (siehe unten, warum) |
 | Ungelesene Bricklink-Nachrichten (nur Nachrichten zu Bestellungen) | Bricklink API + dein Abhaken im Dashboard | ✅ automatisch, siehe Abschnitt "Ungelesene Nachrichten" |
 | Bricklink Store-Besuche, Feedback gesamt, Drive-Thru-Mails, Ohne Feedback | — | ❌ manuell (siehe unten, warum) |
-| Ziel-Fortschritt (YouTube-Umsatz pro Monat) | — | ❌ manuell |
+| Ziel-Fortschritt (YouTube-Umsatz pro Monat) | aus der Einnahmen-Schätzung | ✅ sobald es die 28-Tage-Schätzung gibt (Mitte Januar 2027), bis dahin von Hand |
 | Ziele aus Rohzahlen: Lots im Shop, Minifiguren-Lots, Bricklink-Jahresumsatz (nur im Zielplan) | Bricklink API | ✅ automatisch, siehe Abschnitt "Ziele für das nächste Jahr (Zielplan)" |
 | Nächste Video-Idee | — | eigene Notiz, ✅ Cloud-Sync über Sync-Button (siehe unten) |
 | Nächste Prüfung/Abgabe (Studium) | — | eigene Notiz, ✅ Cloud-Sync über Sync-Button (siehe unten) |
@@ -147,7 +149,9 @@ das startet einen lokalen Server auf `http://localhost:8934/`.
 - YouTube **Views/Wiedergabezeit/Umsatz** stammen aus YouTube Analytics, nicht aus der
   öffentlichen Data API. Das erfordert einen OAuth2-Login des Kanalinhabers (Consent-Flow
   im Browser) statt eines einfachen API-Keys — für einen unbeaufsichtigten täglichen
-  Cronjob deutlich aufwändiger einzurichten. Bei Bedarf später nachrüstbar.
+  Cronjob deutlich aufwändiger einzurichten. Bei Bedarf später nachrüstbar. Views und Umsatz
+  von Bricks On The Floor ersetzt eine **Schätzung** aus dem öffentlichen Aufrufzähler (nächster Abschnitt),
+  die Wiedergabezeit bleibt von Hand.
 - Bricklink bietet **keine API** für Store-Besuche, aggregiertes Feedback oder deine
   "Drive-Thru-Mail"-Zähler an. Automatisiert wird gezielt das, was die Order-API
   tatsächlich hergibt: offene Bestellungen und deren Status.
@@ -410,6 +414,22 @@ die offizielle TikTok-API willst: [developers.tiktok.com](https://developers.tik
 
 **Ab 2027 ohne TikTok-Ziel:** Der Fetcher arbeitet nur, solange es ein Ziel mit der `id` `tiktok-follower` gibt. Ohne dieses Ziel überspringt er den Abruf
 (Log-Zeile "Kein TikTok-Ziel vorhanden", keine Anfrage an TikTok). Der Zielplan für 2027 enthält es nicht mehr.
+
+## Einnahmen-Schätzung (YouTube)
+
+Für Bricks On The Floor schätzt der tägliche Sync die Einnahmen aus den Aufrufen: Die Data API liefert den **Aufrufzähler des Kanals** (`statistics.viewCount`, alle öffentlichen Aufrufe bisher, ohne Anmeldung und
+ohne zusätzliche Kontingent-Kosten, er kommt mit den Abos). `scripts/fetchers/youtube.mjs` merkt sich ihn einmal am Tag in `business.bricksOnTheFloor.income.views` (`{ "JJJJ-MM-TT": Zähler }`, 400 Tage);
+`scripts/lib/income.mjs` rechnet daraus (Aufrufe im Zeitraum × `income.rpm` / 1.000, Standard **2 € je 1.000 Aufrufe**, von Hand änderbar):
+
+- `last28Views`, `last28`: Aufrufe und geschätzte Einnahmen der **letzten 28 Tage**. Es gibt sie erst, wenn der Verlauf 28 Tage zurückreicht (die Aufzeichnung begann am 18.12.2026, der erste Wert kommt also Mitte
+  Januar 2027); bei Lücken im Verlauf wird auf 28 Tage umgerechnet. Sobald es sie gibt, ersetzen sie die von Hand gepflegten Kennzahlen **"Views (28 Tage)"** und **"Umsatz (28 Tage)"** in der Karte (Umsatz als "ca. ...") und
+  das Ziel `bricks-umsatz` (€/Monat, Quelle in `goalplan.mjs`). Vorher bleiben die Handwerte stehen.
+- `months`: je Kalendermonat `views` und `eur` (Monatsanfang und -ende zwischen zwei Tagesständen geschätzt); `partial` bei einem laufenden Monat oder einem, dessen Anfang vor der Aufzeichnung liegt (`from` = erster
+  aufgezeichneter Tag). Noch nicht in der Oberfläche zu sehen, sie liegen für eine Monatsübersicht bereit.
+- Brainwalkers haben keine Schätzung (kein Studio-Zugriff auf Umsatzdaten). Der Stundencheck fasst nichts davon an, nur der volle Sync.
+
+**Grenzen:** Das ist eine Schätzung, kein Umsatz. Der Zähler enthält alle öffentlichen Aufrufe (auch Shorts, die kaum etwas bringen) und weicht von den Wiedergaben im Studio ab; Aufrufe, die YouTube nachträglich streicht,
+senken den Zähler (der Monat zeigt dann 0, nie ein Minus). Der echte Umsatz steht nur im Studio. Im Protokoll des Syncs stehen nur Anzahlen, keine Zahlen.
 
 ## Ziele für das nächste Jahr (Zielplan)
 
