@@ -7,6 +7,7 @@ als PWA ("Zum Homescreen hinzufügen"). Keine Frameworks, kein Build-Schritt.
 ## Dateien
 
 - `index.html`, `styles.css`, `script.js` — das Dashboard selbst
+- `health.js`, `health.css` — Abschnitt "Gesundheit" (Google Health), siehe unten
 - `private.js` — holt vor dem Start `data.js` aus dem **privaten** Repo `dashboard-privat` und startet erst dann `script.js` (siehe Abschnitt "Privater Daten-Speicher")
 - `data.js` — alle Inhalte/Zahlen; liegt **nicht mehr in diesem öffentlichen Repo**, sondern in `dashboard-privat`. Manuelle Felder trägst du dort von Hand ein;
   automatisierte Felder werden von den Skripten überschrieben (siehe unten)
@@ -741,6 +742,25 @@ automatisch über die API ermittelt (deine `primary`-Kalender-ID, meist deine
 Gmail-Adresse) und lokal gemerkt. Optional in `data.js` unter
 `googleCalendar: { calendarId: "du@gmail.com" }` fest eintragen, falls du einen anderen
 Kalender als deinen Haupt-Kalender einbetten willst.
+
+## Gesundheit (Google Health)
+
+Der Abschnitt steht zwischen "Aufgaben" und "Habit-Tracker" und zeigt Schritte, Schlaf, Sleep Score, Ruhepuls, Gewicht und Aktivitäten aus der
+[Google Health API](https://developers.google.com/health). Die Werte werden bei jedem Öffnen frisch geholt und **nirgends gespeichert**; im Browser liegen
+nur die Anmelde-Token (`dashboard-health-token`, `dashboard-health-refresh-token`). Angemeldet wird pro Gerät einmal, über denselben Google-Client und
+Cloudflare-Worker wie beim Kalender.
+
+**Einmalig in der Google Cloud Console (im Projekt des Kalenders):**
+
+1. "APIs & Dienste" → "Bibliothek" → **Google Health API** aktivieren.
+2. "Google Auth Platform" → "Datenzugriff" → diese Bereiche hinzufügen (jeweils `https://www.googleapis.com/auth/googlehealth.…`):
+   `activity_and_fitness.readonly`, `health_metrics_and_measurements.readonly`, `sleep.readonly`
+3. "Zielgruppe": dein eigenes Konto als Testnutzer. Steht die App auf "Testing", läuft die Anmeldung nach 7 Tagen ab.
+4. Die Google-Health-App auf dem Handy mit demselben Konto einrichten und dein Gerät verbinden.
+5. Im Dashboard auf **"Google Health verbinden"** tippen.
+
+**Sleep Score:** Google liefert keinen, er wird hier berechnet: Schlafdauer 50 Punkte (Ziel 8 h), Tiefschlaf 20 (90 min), REM 20 (105 min), wenig wach 10.
+Die Ziele (10.000 Schritte, 8 h Schlaf, 150 aktive Minuten pro Woche) stehen oben in `health.js`.
 
 ## Tages-To-Do
 

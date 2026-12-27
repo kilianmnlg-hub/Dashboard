@@ -4,17 +4,18 @@
 <meta charset="UTF-8" />
 <!-- Schutz gegen eingeschleusten Code: nur eigene Dateien und die wenigen Dienste, die das Dashboard wirklich nutzt (Freisteller-Bibliothek von jsDelivr, Modelle von Hugging Face und
      IMG.LY, Google-Kalender). Neue Dienste muessen hier eingetragen werden, sonst blockiert sie der Browser. Skripte nur aus Dateien, nie direkt in dieser Seite. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://accounts.google.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://accounts.google.com; img-src 'self' data: blob: https://img.bricklink.com; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob: https://api.github.com https://*.workers.dev https://api.open-meteo.com https://www.googleapis.com https://accounts.google.com https://img.bricklink.com https://cdn.jsdelivr.net https://staticimgly.com https://huggingface.co https://*.hf.co https://*.huggingface.co; frame-src 'self' https://calendar.google.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://accounts.google.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://accounts.google.com; img-src 'self' data: blob: https://img.bricklink.com; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob: https://api.github.com https://*.workers.dev https://api.open-meteo.com https://www.googleapis.com https://health.googleapis.com https://accounts.google.com https://img.bricklink.com https://cdn.jsdelivr.net https://staticimgly.com https://huggingface.co https://*.hf.co https://*.huggingface.co; frame-src 'self' https://calendar.google.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Kilian – Dashboard</title>
 <meta name="description" content="Persönliches Dashboard: Aufgaben, Gewohnheiten, Ziele, Business-Zahlen, Zeittracker, Einkauf und Training auf einen Blick." />
 <meta name="color-scheme" content="dark light" />
-<link rel="stylesheet" href="styles.css?v=20261218a" />
-<link rel="stylesheet" href="outfit.css?v=20261218a" />
-<link rel="stylesheet" href="lego.css?v=20261218a" />
-<link rel="stylesheet" href="uploadcal.css?v=20261218a" />
-<link rel="stylesheet" href="push.css?v=20261218a" />
-<link rel="manifest" href="manifest.webmanifest?v=20261218a" />
+<link rel="stylesheet" href="styles.css?v=20261227a" />
+<link rel="stylesheet" href="outfit.css?v=20261227a" />
+<link rel="stylesheet" href="lego.css?v=20261227a" />
+<link rel="stylesheet" href="uploadcal.css?v=20261227a" />
+<link rel="stylesheet" href="push.css?v=20261227a" />
+<link rel="stylesheet" href="health.css?v=20261227a" />
+<link rel="manifest" href="manifest.webmanifest?v=20261227a" />
 <link rel="icon" href="icon-64.png" type="image/png" sizes="64x64" />
 <link rel="apple-touch-icon" href="icon-200.png" />
 <meta name="theme-color" content="#14120F" />
@@ -50,6 +51,7 @@
       <a href="#kalender">Kalender</a>
       <a href="#todo">To-Do</a>
       <a href="#aufgaben">Aufgaben</a>
+      <a href="#gesundheit">Gesundheit</a>
       <a href="#habits">Habits</a>
       <a href="#ziele">Ziele</a>
       <a href="#business">Business</a>
@@ -202,6 +204,79 @@
       </div>
       <ul class="todo-list" id="taskList"></ul>
     </div>
+  </section>
+
+  <section id="gesundheit" class="section hl" aria-labelledby="gesundheit-h">
+    <div class="section-head">
+      <h2 id="gesundheit-h"><span class="section-marker"></span>Gesundheit</h2>
+      <div class="hl-head-r">
+        <span class="hl-sync" id="hlSync" data-on="0"><i></i>GOOGLE HEALTH</span>
+        <button type="button" class="habit-tool" id="hlReload" aria-label="Gesundheitsdaten neu laden">&#8635;</button>
+        <div class="habit-view-toggle" id="hlToggle">
+          <button type="button" data-r="week" class="active">Woche</button>
+          <button type="button" data-r="month">Monat</button>
+          <button type="button" data-r="year">Jahr</button>
+        </div>
+      </div>
+    </div>
+    <div class="panel hl-connect" id="hlConnect" hidden>
+      <p id="hlConnectHint">Google Health ist noch nicht verbunden.</p>
+      <button type="button" class="btn btn-primary" id="hlConnectBtn">Google Health verbinden</button>
+    </div>
+    <div class="bento" id="hlTiles"></div>
+    <div class="hl-folds">
+      <details class="card hl-fold" id="hlFold-steps">
+        <summary><span class="hl-title">Schritte</span><em id="hlStepsSum">&ndash;</em></summary>
+        <div class="hl-body">
+          <p class="hl-sub" id="hlStepsSub"></p>
+          <div class="hl-chart" id="hlSteps"></div>
+          <details class="hl-entries" data-all="steps"><summary><span class="hl-n">Alle Eintr&auml;ge</span><span class="hl-stats"></span></summary><div class="hl-table-wrap" tabindex="0"></div></details>
+        </div>
+      </details>
+      <details class="card hl-fold" id="hlFold-sleep">
+        <summary><span class="hl-title">Schlafphasen</span><em id="hlSleepSum">&ndash;</em></summary>
+        <div class="hl-body">
+          <p class="hl-sub" id="hlSleepSub"></p>
+          <div class="hl-chart" id="hlSleep"></div>
+          <div class="hl-legend"><span><i style="background:var(--deep)"></i>Tief</span><span><i style="background:var(--rem)"></i>REM</span><span><i style="background:var(--light)"></i>Leicht</span></div>
+          <details class="hl-entries" data-all="sleep"><summary><span class="hl-n">Alle Eintr&auml;ge</span><span class="hl-stats"></span></summary><div class="hl-table-wrap" tabindex="0"></div></details>
+        </div>
+      </details>
+      <details class="card hl-fold" id="hlFold-score">
+        <summary><span class="hl-title">Sleep Score</span><em id="hlScoreSum">&ndash;</em></summary>
+        <div class="hl-body">
+          <p class="hl-sub" id="hlScoreSub"></p>
+          <div class="hl-chart" id="hlScore"></div>
+          <details class="hl-entries" data-all="score"><summary><span class="hl-n">Alle Eintr&auml;ge</span><span class="hl-stats"></span></summary><div class="hl-table-wrap" tabindex="0"></div></details>
+        </div>
+      </details>
+      <details class="card hl-fold" id="hlFold-hr">
+        <summary><span class="hl-title">Ruhepuls</span><em id="hlHrSum">&ndash;</em></summary>
+        <div class="hl-body">
+          <p class="hl-sub" id="hlHrSub"></p>
+          <div class="hl-chart" id="hlHr"></div>
+          <details class="hl-entries" data-all="hr"><summary><span class="hl-n">Alle Eintr&auml;ge</span><span class="hl-stats"></span></summary><div class="hl-table-wrap" tabindex="0"></div></details>
+        </div>
+      </details>
+      <details class="card hl-fold" id="hlFold-kg">
+        <summary><span class="hl-title">Gewicht</span><em id="hlKgSum">&ndash;</em></summary>
+        <div class="hl-body">
+          <p class="hl-sub" id="hlKgSub"></p>
+          <div class="hl-chart" id="hlKg"></div>
+          <details class="hl-entries" data-all="kg"><summary><span class="hl-n">Alle Eintr&auml;ge</span><span class="hl-stats"></span></summary><div class="hl-table-wrap" tabindex="0"></div></details>
+        </div>
+      </details>
+      <details class="card hl-fold" id="hlFold-act">
+        <summary><span class="hl-title">Aktive Minuten</span><em id="hlActSum">&ndash;</em></summary>
+        <div class="hl-body">
+          <div class="hl-meter" id="hlActMeter"></div>
+          <ul class="hl-act" id="hlActList"></ul>
+          <details class="hl-entries" data-all="act"><summary><span class="hl-n">Alle Eintr&auml;ge</span><span class="hl-stats"></span></summary><div class="hl-table-wrap" tabindex="0"></div></details>
+        </div>
+      </details>
+    </div>
+    <p class="sync-note" id="hlFoot" hidden><span id="hlStatus">&ndash;</span> &middot; <button type="button" class="link-button-inline" id="hlDisconnect">Verbindung trennen</button></p>
+    <div class="hl-tip" id="hlTip" hidden></div>
   </section>
 
   <section id="habits" class="section" aria-labelledby="habits-h">
@@ -451,35 +526,36 @@
   <p>Stand: <span id="footerUpdated"></span></p>
 </footer>
 
-<script src="private.js?v=20261218a"></script>
-<script src="quotes.js?v=20261218a"></script>
-<script src="xp.js?v=20261218a"></script>
-<script src="shopping.js?v=20261218a"></script>
-<script src="timetracker.js?v=20261218a"></script>
-<script src="inbox.js?v=20261218a"></script>
-<script src="msgseen.js?v=20261218a"></script>
-<script src="community.js?v=20261218a"></script>
-<script src="coop.js?v=20261218a"></script>
-<script src="uploadcal.js?v=20261218a"></script>
-<script src="shopradar.js?v=20261218a"></script>
-<script src="afterupload.js?v=20261218a"></script>
-<script src="room.js?v=20261218a"></script>
-<script src="palette.js?v=20261218a"></script>
-<script src="training.js?v=20261218a"></script>
-<script src="scenery.js?v=20261218a"></script>
-<script src="guests-data.js?v=20261218a"></script>
-<script src="guests.js?v=20261218a"></script>
-<script src="outfit-core.js?v=20261218a"></script>
-<script src="outfit-photo.js?v=20261218a"></script>
-<script src="outfit-collage.js?v=20261218a"></script>
-<script src="outfit-inspo.js?v=20261218a"></script>
-<script src="outfit-gen.js?v=20261218a"></script>
-<script src="outfit-genui.js?v=20261218a"></script>
-<script src="outfit-ui.js?v=20261218a"></script>
-<script src="lego.js?v=20261218a"></script>
-<script src="push.js?v=20261218a"></script>
-<script src="fold.js?v=20261218a"></script>
-<script src="totop.js?v=20261218a"></script>
-<script src="boot.js?v=20261218a" data-main="script.js?v=20261218a"></script>
+<script src="private.js?v=20261227a"></script>
+<script src="quotes.js?v=20261227a"></script>
+<script src="xp.js?v=20261227a"></script>
+<script src="shopping.js?v=20261227a"></script>
+<script src="timetracker.js?v=20261227a"></script>
+<script src="inbox.js?v=20261227a"></script>
+<script src="msgseen.js?v=20261227a"></script>
+<script src="community.js?v=20261227a"></script>
+<script src="coop.js?v=20261227a"></script>
+<script src="uploadcal.js?v=20261227a"></script>
+<script src="shopradar.js?v=20261227a"></script>
+<script src="afterupload.js?v=20261227a"></script>
+<script src="room.js?v=20261227a"></script>
+<script src="palette.js?v=20261227a"></script>
+<script src="training.js?v=20261227a"></script>
+<script src="scenery.js?v=20261227a"></script>
+<script src="guests-data.js?v=20261227a"></script>
+<script src="guests.js?v=20261227a"></script>
+<script src="outfit-core.js?v=20261227a"></script>
+<script src="outfit-photo.js?v=20261227a"></script>
+<script src="outfit-collage.js?v=20261227a"></script>
+<script src="outfit-inspo.js?v=20261227a"></script>
+<script src="outfit-gen.js?v=20261227a"></script>
+<script src="outfit-genui.js?v=20261227a"></script>
+<script src="outfit-ui.js?v=20261227a"></script>
+<script src="lego.js?v=20261227a"></script>
+<script src="push.js?v=20261227a"></script>
+<script src="health.js?v=20261227a"></script>
+<script src="fold.js?v=20261227a"></script>
+<script src="totop.js?v=20261227a"></script>
+<script src="boot.js?v=20261227a" data-main="script.js?v=20261227a"></script>
 </body>
 </html>

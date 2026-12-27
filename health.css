@@ -1,0 +1,69 @@
+/* ---------- Gesundheit (health.js) ---------- */
+.hl { --hl: var(--accent-privat); --deep: #2a68b8; --rem: #5598e7; --light: #9ec5f4; }
+:root[data-theme="light"] .hl { --deep: #0d366b; --rem: #1c5cab; --light: #5598e7; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .hl { --deep: #0d366b; --rem: #1c5cab; --light: #5598e7; } }
+.hl-head-r { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.hl-sync { display: inline-flex; align-items: center; gap: 8px; font-family: var(--px); font-size: var(--fs-8); color: var(--text-muted); }
+.hl-sync i { width: 8px; height: 8px; background: var(--gold); display: block; }
+.hl-sync[data-on="1"] i { background: var(--ok); }
+.hl-connect { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
+.hl-connect p { margin: 0; font-size: var(--fs-14); color: var(--text-muted); flex: 1; min-width: 220px; }
+.hl .bento > .card { min-width: 0; }
+.hl .card:hover { transform: none; box-shadow: var(--sh-l) var(--pxs); }
+.hl .card.hl-tile { border-top: 6px solid var(--hl); cursor: pointer; }
+.hl .card.hl-tile:hover, .hl .card.hl-tile:focus-visible { transform: translate(-1px, -1px); box-shadow: calc(var(--o-l) + 1px) calc(var(--o-l) + 1px) 0 var(--pxs); }
+.hl .card.hl-tile:focus-visible { outline: var(--focus); outline-offset: 2px; }
+.hl-val { font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: var(--fs-30); line-height: 1.15; margin: 8px 0 2px; }
+.hl-val small { font-size: var(--fs-14); color: var(--text-faint); font-weight: 500; }
+.hl-sub { font-size: var(--fs-12); color: var(--text-faint); margin: 0 0 10px; }
+.hl-meter { display: flex; gap: 2px; margin: 0 0 10px; }
+.hl-meter i { flex: 1; height: 12px; background: var(--surface-3); }
+.hl-meter i.on { background: var(--hl); }
+.hl-title { font-family: var(--px); font-weight: 400; font-size: var(--fs-10); line-height: 1.6; text-transform: uppercase; margin: 0 0 4px; }
+.hl-score { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; border-top: 2px dotted var(--border); padding-top: 10px; margin-top: 12px; }
+.hl-score span { font-family: var(--px); font-size: var(--fs-8); text-transform: uppercase; color: var(--text-muted); }
+.hl-score b { font-family: 'IBM Plex Mono', monospace; font-size: var(--fs-24); font-weight: 600; }
+.hl-score b small { font-size: var(--fs-12); color: var(--text-faint); font-weight: 500; }
+.hl-own { font-size: var(--fs-12); color: var(--text-faint); margin: 2px 0 0; }
+.hl-more { display: block; margin-top: 12px; font-family: var(--px); font-size: var(--fs-8); color: var(--text-faint); }
+
+/* Ausklapp-Felder */
+.hl-folds { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 18px; }
+.hl .card.hl-fold { padding: 0; min-width: 0; scroll-margin-top: 90px; }
+.hl-body { min-width: 0; border-top: 2px dotted var(--border); padding: 12px 18px 18px; }
+.hl-body .hl-sub { margin: 0; }
+.hl-fold > summary, .hl-entries > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.hl-fold > summary { padding: 14px 18px; min-height: 52px; }
+.hl-fold > summary::-webkit-details-marker, .hl-entries > summary::-webkit-details-marker { display: none; }
+.hl-fold > summary::before, .hl-entries > summary::before { content: "▶"; font-size: var(--fs-10); color: var(--hl); transition: transform .12s steps(2); }
+.hl-fold[open] > summary::before, .hl-entries[open] > summary::before { transform: rotate(90deg); }
+.hl-fold > summary:focus-visible, .hl-entries > summary:focus-visible { outline: var(--focus); outline-offset: 2px; }
+.hl-fold > summary .hl-title { margin: 0; }
+.hl-fold > summary em { margin-left: auto; font-style: normal; font-family: 'IBM Plex Mono', monospace; font-size: var(--fs-12); color: var(--text-muted); }
+.hl-entries { margin-top: 18px; border-top: 2px dotted var(--border); }
+.hl-entries > summary { min-height: 44px; padding-top: 6px; font-size: var(--fs-12); color: var(--text-muted); }
+.hl-n { font-family: var(--px); font-weight: 400; font-size: var(--fs-8); text-transform: uppercase; color: var(--text); }
+.hl-stats { margin-left: auto; }
+.hl-table-wrap { overflow: auto; max-height: 320px; margin-top: 8px; font-size: var(--fs-12); color: var(--text-muted); }
+.hl-table-wrap:empty { display: none; }
+.hl-table-wrap table { border-collapse: collapse; width: 100%; font-family: 'IBM Plex Mono', monospace; }
+.hl-table-wrap th, .hl-table-wrap td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--line-soft); white-space: nowrap; }
+.hl-table-wrap th:first-child, .hl-table-wrap td:first-child { text-align: left; }
+.hl-table-wrap thead th { position: sticky; top: 0; background: var(--surface-2); color: var(--text); }
+
+/* Diagramme */
+.hl-chart { position: relative; margin-top: 12px; }
+.hl-chart svg { display: block; width: 100%; overflow: visible; }
+.hl-chart text { font-family: 'IBM Plex Mono', monospace; font-size: 11px; fill: var(--text-faint); }
+.hl-chart text.strong { fill: var(--text); font-weight: 600; }
+.hl-chart .hl-grid { stroke: var(--line-soft); stroke-width: 1; }
+.hl-chart .hl-goal { stroke: var(--text-muted); stroke-width: 2; stroke-dasharray: 4 4; }
+.hl-chart .hl-hit { fill: transparent; cursor: pointer; }
+.hl-chart .hl-hit:hover { fill: color-mix(in srgb, var(--text) 8%, transparent); }
+.hl-legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; font-size: var(--fs-12); color: var(--text-muted); }
+.hl-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.hl-legend i { width: 10px; height: 10px; display: block; }
+.hl-tip { position: fixed; z-index: 90; pointer-events: none; background: var(--surface-2); border: 2px solid var(--text); box-shadow: var(--sh-m) var(--pxs); padding: 8px 10px; font-size: var(--fs-12); white-space: pre; font-family: 'IBM Plex Mono', monospace; }
+.hl-act { list-style: none; margin: 12px 0 0; padding: 0; }
+.hl-act li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 2px dotted var(--border); font-size: var(--fs-14); }
+.hl-act b { font-family: 'IBM Plex Mono', monospace; font-weight: 600; white-space: nowrap; }

@@ -4506,7 +4506,7 @@
   // Rein visuell und nur im Arbeitsspeicher: nichts davon wird gespeichert oder synchronisiert.
   (function pixelLook() {
     if (!PX) return;
-    const SECTION_SPRITES = { kalender: "calendar", todo: "scroll", aufgaben: "sword", habits: "flame", training: "dumbbell", ziele: "trophy", business: "chest", zeit: "hourglass", einkauf: "cart", notizen: "book", afterupload: "film", raum: "home", outfit: "shirt", lego: "brick", uploadkal: "play" };
+    const SECTION_SPRITES = { gesundheit: "heart", kalender: "calendar", todo: "scroll", aufgaben: "sword", habits: "flame", training: "dumbbell", ziele: "trophy", business: "chest", zeit: "hourglass", einkauf: "cart", notizen: "book", afterupload: "film", raum: "home", outfit: "shirt", lego: "brick", uploadkal: "play" };
     Object.entries(SECTION_SPRITES).forEach(([id, name]) => {
       const marker = document.querySelector(`#${id} .section-head .section-marker`);
       if (marker) marker.outerHTML = `<span class="sec-sprite">${PX.spr(name, 28)}</span>`;

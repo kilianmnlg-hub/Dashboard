@@ -7,7 +7,7 @@
   "use strict";
   const SECTIONS = [
     ["kalender", "Kalender", "calendar"], ["todo", "Tages-To-Do", "scroll"], ["aufgaben", "Aufgaben", "sword"],
-    ["habits", "Habit-Tracker", "flame"], ["ziele", "Ziele", "trophy"], ["business", "Business-KPIs", "chest"], ["zeit", "Zeittracker", "hourglass"],
+    ["gesundheit", "Gesundheit", "heart"], ["habits", "Habit-Tracker", "flame"], ["ziele", "Ziele", "trophy"], ["business", "Business-KPIs", "chest"], ["zeit", "Zeittracker", "hourglass"],
     ["einkauf", "Einkaufsliste", "cart"], ["training", "Training", "dumbbell"], ["lego", "LEGO-Sammlung", "brick"], ["raum", "Mein Raum", "home"], ["notizen", "Notizen", "book"]
   ];
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
