@@ -258,7 +258,13 @@
     loading = (async () => {
       status("Lade Gesundheitsdaten …");
       accessToken = cachedToken();
-      if (!accessToken && !(await refreshToken())) { showConnected(); status("Bitte Google Health neu verbinden."); return; }
+      if (!accessToken && !(await refreshToken())) {
+        /* Die gespeicherte Anmeldung bleibt, ausser Google hat sie ausdruecklich beendet (dann hat refreshToken sie entfernt) */
+        showConnected();
+        if (connected()) status("Google ist gerade nicht erreichbar. Die Verbindung bleibt gespeichert, tippe sp\u00e4ter auf \u21bb.");
+        else hint("Google hat die Anmeldung beendet. Bitte einmal neu verbinden.");
+        return;
+      }
       const to = addDays(today(), 1), from = addDays(to, -want);
       const map = new Map(), activities = [], failed = [];
       const queue = jobs(from, to, map, activities);
@@ -282,7 +288,9 @@
 
   function report() {
     const time = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
-    if (problems.length) {
+    if (problems.length && /has not been used|is disabled/i.test(problems[0].message)) {
+      status("Die Google Health API ist im Google-Cloud-Projekt des Kalenders noch nicht aktiviert.");
+    } else if (problems.length) {
       status(`Nicht geladen: ${problems.map((p) => p.name).join(", ")} (${problems[0].message})`);
     } else if (!days.size && !acts.length) {
       status("Keine Daten gefunden. Ist die Google-Health-App mit diesem Konto eingerichtet und dein Gerät verbunden?");
