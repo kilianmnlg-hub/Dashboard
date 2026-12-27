@@ -15,7 +15,7 @@
   const K_CLIENT = "dashboard-gcal-clientid", K_WORKER = "dashboard-gcal-workerurl";
   const GOAL_STEPS = 10000, GOAL_SLEEP = 480, GOAL_ACTIVE = 150;
   const SHORT = 30, LONG = 365;
-  const HABIT_SCORE = 90; /* Naechte ab diesem Score hakt der Habit-Tracker ab (script.js, checkSleepHabit) */
+  const HABIT_SCORE = 90; /* Naechte ab diesem Score hakt der Habit-Tracker ab, Schritte ab GOAL_STEPS (script.js, checkHealthHabits) */
 
   const WD = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
   const MO = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
@@ -283,8 +283,9 @@
       if (failed.length < total) {
         days = map; acts = activities.sort((a, b) => a.date - b.date);
         loadedDays = want; loadedAt = Date.now();
-        window.DashboardHealth = { goodNights: [...days].filter(([, x]) => x.score >= HABIT_SCORE).map(([key]) => key).sort() };
-        document.dispatchEvent(new CustomEvent("health-nights"));
+        const reached = (test) => [...days].filter(([, x]) => test(x)).map(([key]) => key).sort();
+        window.DashboardHealth = { goodNights: reached((x) => x.score >= HABIT_SCORE), goodSteps: reached((x) => x.steps >= GOAL_STEPS) };
+        document.dispatchEvent(new CustomEvent("health-habits"));
       }
       showConnected(); renderAll(); report();
     })().finally(() => { loading = null; });

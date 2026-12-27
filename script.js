@@ -3395,36 +3395,44 @@
     return true;
   }
 
-  // Schlaf-Habit: health.js meldet die Tage (Aufwachtag), an denen der Sleep Score mindestens 90 war. Die Gewohnheit wird einmal angelegt; wer sie loescht,
-  // bekommt sie nicht wieder. Jeder Tag wird nur einmal automatisch abgehakt, ein von Hand entfernter Haken bleibt also weg.
-  const SLEEP_HABIT_LABEL = "Schlafscore ab 90";
-  let sleepHabitBusy = false;
-  async function checkSleepHabit() {
-    if (sleepHabitBusy || document.body.dataset.cloud !== "ready") return;
-    const meta = () => habitState.sleepHabit || lastRemoteHabitJson?.sleepHabit || null;
-    const doneDays = () => new Set([...(habitState.sleepHabit?.done || []), ...(lastRemoteHabitJson?.sleepHabit?.done || [])]);
-    const pending = () => { const done = doneDays(); return (window.DashboardHealth?.goodNights || []).filter((k) => !done.has(k)); };
-    if (meta() && !pending().length) return;
-    sleepHabitBusy = true;
+  // Gesundheits-Gewohnheiten: health.js meldet die Tage, an denen das Ziel erreicht war (Schlaf: Aufwachtag mit Score ab 90, Schritte: ab 10.000).
+  // Jede Gewohnheit wird einmal angelegt; wer sie loescht, bekommt sie nicht wieder. Jeder Tag wird nur einmal automatisch abgehakt, ein von Hand
+  // entfernter Haken bleibt also weg.
+  const HEALTH_HABITS = [
+    { meta: "sleepHabit", id: "schlafscore", label: "Schlafscore ab 90", match: /schlaf.?score/i, days: "goodNights" },
+    { meta: "stepsHabit", id: "schritte", label: "10.000 Schritte", match: /schritte|\bsteps\b/i, days: "goodSteps" }
+  ];
+  let healthHabitsBusy = false;
+  async function checkHealthHabits() {
+    if (healthHabitsBusy || document.body.dataset.cloud !== "ready") return;
+    const meta = (h) => habitState[h.meta] || lastRemoteHabitJson?.[h.meta] || null;
+    const doneDays = (h) => new Set([...(habitState[h.meta]?.done || []), ...(lastRemoteHabitJson?.[h.meta]?.done || [])]);
+    const pending = (h) => { const done = doneDays(h); return (window.DashboardHealth?.[h.days] || []).filter((k) => !done.has(k)); };
+    const open = () => HEALTH_HABITS.filter((h) => !meta(h) || pending(h).length);
+    if (!open().length) return;
+    healthHabitsBusy = true;
     try {
       // Erst den neuesten Stand holen, sonst ueberschriebe der automatische Haken Aenderungen vom anderen Geraet
       if (!(await fetchRemoteHabits())) return;
-      const isNew = !meta();
-      const nights = pending();
-      if (!isNew && !nights.length) return;
-      const own = habitState.habits.find((h) => h.id === meta()?.id) || habitState.habits.find((h) => /schlaf.?score/i.test(h.label));
-      const id = own?.id || meta()?.id || "schlafscore";
-      if (isNew && !own) habitState.habits.push({ id, label: SLEEP_HABIT_LABEL, targetPerWeek: 7, color: leastUsedHabitColor(habitState.habits) });
-      habitState.sleepHabit = { id, done: [...new Set([...doneDays(), ...nights])].sort().slice(-400) };
-      nights.forEach((key) => setHabitDone(id, key));
+      const todo = open();
+      if (!todo.length) return;
+      todo.forEach((h) => {
+        const isNew = !meta(h);
+        const days = pending(h);
+        const own = habitState.habits.find((x) => x.id === meta(h)?.id) || habitState.habits.find((x) => h.match.test(x.label));
+        const id = own?.id || meta(h)?.id || h.id;
+        if (isNew && !own) habitState.habits.push({ id, label: h.label, targetPerWeek: 7, color: leastUsedHabitColor(habitState.habits) });
+        habitState[h.meta] = { id, done: [...new Set([...doneDays(h), ...days])].sort().slice(-400) };
+        days.forEach((key) => setHabitDone(id, key));
+      });
       saveHabitState();
       renderHabits();
     } finally {
-      sleepHabitBusy = false;
+      healthHabitsBusy = false;
     }
   }
-  document.addEventListener("cloud-ready", checkSleepHabit);
-  document.addEventListener("health-nights", checkSleepHabit);
+  document.addEventListener("cloud-ready", checkHealthHabits);
+  document.addEventListener("health-habits", checkHealthHabits);
 
   function toggleHabitDay(habitId, key) {
     habitState.log[key] = habitState.log[key] || {};

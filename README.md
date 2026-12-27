@@ -763,7 +763,8 @@ Cloudflare-Worker wie beim Kalender.
 Minute, Summe der kurzen Wachmomente) und Wachzeit (0,25 je Minute). Ausgerichtet an nur drei Nächten aus der App (25. bis 27.12.2026), er kann abweichen.
 Die Ziele (10.000 Schritte, 8 h Schlaf, 150 aktive Minuten pro Woche) stehen oben in `health.js`.
 
-**Habit "Schlafscore ab 90":** wird im Habit-Tracker einmal angelegt und hakt sich selbst ab, wenn der Score einer Nacht mindestens 90 ist (Tag = Aufwachtag).
+**Habits "Schlafscore ab 90" und "10.000 Schritte":** werden im Habit-Tracker einmal angelegt und haken sich selbst ab, wenn der Score einer Nacht
+mindestens 90 ist (Tag = Aufwachtag) bzw. an einem Tag 10.000 Schritte erreicht sind.
 Das passiert beim Öffnen des Dashboards auf einem Gerät mit verbundenem Google Health. Ein von Hand entfernter Haken bleibt weg, eine gelöschte Gewohnheit
 kommt nicht wieder.
 
