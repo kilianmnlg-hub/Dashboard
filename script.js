@@ -3400,7 +3400,7 @@
   // entfernter Haken bleibt also weg.
   const HEALTH_HABITS = [
     { meta: "sleepHabit", id: "schlafscore", label: "Schlafscore ab 90", match: /schlaf.?score/i, days: "goodNights" },
-    { meta: "stepsHabit", id: "schritte", label: "10.000 Schritte", match: /schritte|\bsteps\b/i, days: "goodSteps" }
+    { meta: "stepsHabit", id: "schritte", label: "10k Steps", match: /schritte|\bsteps\b/i, days: "goodSteps", oldLabel: /^\s*5\s?k steps\s*$/i }
   ];
   let healthHabitsBusy = false;
   async function checkHealthHabits() {
@@ -3408,7 +3408,9 @@
     const meta = (h) => habitState[h.meta] || lastRemoteHabitJson?.[h.meta] || null;
     const doneDays = (h) => new Set([...(habitState[h.meta]?.done || []), ...(lastRemoteHabitJson?.[h.meta]?.done || [])]);
     const pending = (h) => { const done = doneDays(h); return (window.DashboardHealth?.[h.days] || []).filter((k) => !done.has(k)); };
-    const open = () => HEALTH_HABITS.filter((h) => !meta(h) || pending(h).length);
+    // Die fruehere Gewohnheit "5k Steps" bekommt mit dem neuen Ziel den neuen Namen (Verlauf und Kennung bleiben)
+    const outdated = (h) => !!h.oldLabel && habitState.habits.some((x) => x.id === meta(h)?.id && h.oldLabel.test(x.label));
+    const open = () => HEALTH_HABITS.filter((h) => !meta(h) || pending(h).length || outdated(h));
     if (!open().length) return;
     healthHabitsBusy = true;
     try {
@@ -3421,6 +3423,7 @@
         const days = pending(h);
         const own = habitState.habits.find((x) => x.id === meta(h)?.id) || habitState.habits.find((x) => h.match.test(x.label));
         const id = own?.id || meta(h)?.id || h.id;
+        if (own && h.oldLabel && h.oldLabel.test(own.label)) own.label = h.label;
         if (isNew && !own) habitState.habits.push({ id, label: h.label, targetPerWeek: 7, color: leastUsedHabitColor(habitState.habits) });
         habitState[h.meta] = { id, done: [...new Set([...doneDays(h), ...days])].sort().slice(-400) };
         days.forEach((key) => setHabitDone(id, key));
