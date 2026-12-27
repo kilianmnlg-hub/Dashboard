@@ -759,7 +759,8 @@ Cloudflare-Worker wie beim Kalender.
 4. Die Google-Health-App auf dem Handy mit demselben Konto einrichten und dein Gerät verbinden.
 5. Im Dashboard auf **"Google Health verbinden"** tippen.
 
-**Sleep Score:** Google liefert keinen, er wird hier berechnet: Schlafdauer 50 Punkte (Ziel 8 h), Tiefschlaf 20 (90 min), REM 20 (105 min), wenig wach 10.
+**Sleep Score:** Google liefert keinen, er wird hier berechnet: 100 Punkte, abgezogen werden fehlende Schlafdauer unter 8 h (0,3 je Minute), Unruhe (0,4 je
+Minute, Summe der kurzen Wachmomente) und Wachzeit (0,25 je Minute). Ausgerichtet an nur drei Nächten aus der App (25. bis 27.12.2026), er kann abweichen.
 Die Ziele (10.000 Schritte, 8 h Schlaf, 150 aktive Minuten pro Woche) stehen oben in `health.js`.
 
 ## Tages-To-Do

@@ -234,19 +234,21 @@
     r.asleep = asleep;
     r.bed = clock(start); r.wake = clock(end);
     r.awake = num(sum.minutesAwake);
+    /* Unruhe = Summe der kurzen Wachmomente (in der App "Restlessness") */
+    r.restless = s.shortAwakenings ? Math.round(s.shortAwakenings.reduce((n, x) => n + (new Date(x.endTime) - new Date(x.startTime)) / 60000, 0)) : null;
     r.deep = stages ? stage.DEEP || 0 : null;
     r.rem = stages ? stage.REM || 0 : null;
     r.light = stages ? stage.LIGHT || 0 : null;
     r.parts = null; r.score = null;
     if (stages) {
-      /* Eigener Score (Google liefert keinen): Dauer 50, Tiefschlaf 20, REM 20, wenig wach 10 Punkte */
+      /* Eigener Score (Google liefert keinen), an den App-Werten vom 25. bis 27.12.2026 ausgerichtet: 100 Punkte, abgezogen werden
+         fehlende Schlafdauer unter 8 h (0,3 je Minute), Unruhe (0,4 je Minute) und Wachzeit (0,25 je Minute) */
       r.parts = [
-        Math.round(Math.min(1, asleep / GOAL_SLEEP) * 50),
-        Math.round(Math.min(1, r.deep / 90) * 20),
-        Math.round(Math.min(1, r.rem / 105) * 20),
-        Math.round(Math.max(0, 1 - (r.awake || 0) / 60) * 10)
+        Math.round(Math.max(0, GOAL_SLEEP - asleep) * 0.3),
+        Math.round((r.restless || 0) * 0.4),
+        Math.round((r.awake || 0) * 0.25)
       ];
-      r.score = r.parts.reduce((a, b) => a + b, 0);
+      r.score = Math.max(0, 100 - r.parts.reduce((a, b) => a + b, 0));
     }
   }
 
@@ -463,7 +465,7 @@
     summary("hlKgSum", avg("kg"), `${fmt(avg("kg"), 1)} kg`);
     $("hlStepsSub").textContent = `${span} · gestrichelt: Ziel ${fmt(GOAL_STEPS)}`;
     $("hlSleepSub").textContent = span;
-    $("hlScoreSub").textContent = `${span} · eigene Berechnung aus Dauer, Tiefschlaf, REM und Wachzeit`;
+    $("hlScoreSub").textContent = `${span} · eigene Berechnung aus Dauer, Unruhe und Wachzeit`;
     $("hlHrSub").textContent = span;
     $("hlKgSub").textContent = span;
     bars("hlSteps", list, false);
@@ -488,8 +490,8 @@
   const unit = (v, text, dec) => (has(v) ? `${fmt(v, dec)} ${text}` : "–");
   const ALL = {
     steps: { key: "steps", show: (v) => fmt(v), cols: [["Schritte", (x) => fmt(x.steps)], ["Strecke", (x) => unit(x.km, "km", 1)], ["Verbrannt", (x) => unit(x.kcal, "kcal")], ["Etagen", (x) => fmt(x.floors)]] },
-    sleep: { key: "asleep", show: hm, cols: [["Eingeschlafen", (x) => x.bed], ["Aufgewacht", (x) => x.wake], ["Dauer", (x) => hm(x.asleep)], ["Tief", (x) => hm(x.deep)], ["REM", (x) => hm(x.rem)], ["Leicht", (x) => hm(x.light)], ["Wach", (x) => unit(x.awake, "min")]] },
-    score: { key: "score", show: (v) => fmt(v), cols: [["Score", (x) => x.score], ["Dauer /50", (x) => x.parts[0]], ["Tief /20", (x) => x.parts[1]], ["REM /20", (x) => x.parts[2]], ["Ruhe /10", (x) => x.parts[3]]] },
+    sleep: { key: "asleep", show: hm, cols: [["Eingeschlafen", (x) => x.bed], ["Aufgewacht", (x) => x.wake], ["Dauer", (x) => hm(x.asleep)], ["Tief", (x) => hm(x.deep)], ["REM", (x) => hm(x.rem)], ["Leicht", (x) => hm(x.light)], ["Wach", (x) => unit(x.awake, "min")], ["Unruhe", (x) => unit(x.restless, "min")]] },
+    score: { key: "score", show: (v) => fmt(v), cols: [["Score", (x) => x.score], ["Abzug Dauer", (x) => x.parts[0]], ["Abzug Unruhe", (x) => x.parts[1]], ["Abzug Wach", (x) => x.parts[2]]] },
     hr: { key: "hr", show: (v) => unit(v, "bpm"), cols: [["Ruhepuls", (x) => unit(x.hr, "bpm")], ["Höchstpuls", (x) => unit(x.hrMax, "bpm")], ["HRV", (x) => unit(x.hrv, "ms")], ["Sauerstoff", (x) => unit(x.spo2, "%")]] },
     kg: { key: "kg", show: (v) => unit(v, "kg", 1), cols: [["Gewicht", (x) => unit(x.kg, "kg", 1)], ["Körperfett", (x) => unit(x.fat, "%", 1)]] },
     act: { key: "min", list: () => acts, show: (v) => unit(v, "Min"), cols: [["Aktivität", (x) => esc(x.kind)], ["Dauer", (x) => unit(x.min, "Min")], ["Verbrannt", (x) => unit(x.kcal, "kcal")]] }
