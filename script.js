@@ -3395,6 +3395,37 @@
     return true;
   }
 
+  // Schlaf-Habit: health.js meldet die Tage (Aufwachtag), an denen der Sleep Score mindestens 90 war. Die Gewohnheit wird einmal angelegt; wer sie loescht,
+  // bekommt sie nicht wieder. Jeder Tag wird nur einmal automatisch abgehakt, ein von Hand entfernter Haken bleibt also weg.
+  const SLEEP_HABIT_LABEL = "Schlafscore ab 90";
+  let sleepHabitBusy = false;
+  async function checkSleepHabit() {
+    if (sleepHabitBusy || document.body.dataset.cloud !== "ready") return;
+    const meta = () => habitState.sleepHabit || lastRemoteHabitJson?.sleepHabit || null;
+    const doneDays = () => new Set([...(habitState.sleepHabit?.done || []), ...(lastRemoteHabitJson?.sleepHabit?.done || [])]);
+    const pending = () => { const done = doneDays(); return (window.DashboardHealth?.goodNights || []).filter((k) => !done.has(k)); };
+    if (meta() && !pending().length) return;
+    sleepHabitBusy = true;
+    try {
+      // Erst den neuesten Stand holen, sonst ueberschriebe der automatische Haken Aenderungen vom anderen Geraet
+      if (!(await fetchRemoteHabits())) return;
+      const isNew = !meta();
+      const nights = pending();
+      if (!isNew && !nights.length) return;
+      const own = habitState.habits.find((h) => h.id === meta()?.id) || habitState.habits.find((h) => /schlaf.?score/i.test(h.label));
+      const id = own?.id || meta()?.id || "schlafscore";
+      if (isNew && !own) habitState.habits.push({ id, label: SLEEP_HABIT_LABEL, targetPerWeek: 7, color: leastUsedHabitColor(habitState.habits) });
+      habitState.sleepHabit = { id, done: [...new Set([...doneDays(), ...nights])].sort().slice(-400) };
+      nights.forEach((key) => setHabitDone(id, key));
+      saveHabitState();
+      renderHabits();
+    } finally {
+      sleepHabitBusy = false;
+    }
+  }
+  document.addEventListener("cloud-ready", checkSleepHabit);
+  document.addEventListener("health-nights", checkSleepHabit);
+
   function toggleHabitDay(habitId, key) {
     habitState.log[key] = habitState.log[key] || {};
     const turningOn = !habitState.log[key][habitId];
