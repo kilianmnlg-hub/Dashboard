@@ -139,7 +139,7 @@ das startet einen lokalen Server auf `http://localhost:8934/`.
 | Ungelesene Bricklink-Nachrichten (nur Nachrichten zu Bestellungen) | Bricklink API + dein Abhaken im Dashboard | ✅ automatisch, siehe Abschnitt "Ungelesene Nachrichten" |
 | Bricklink Store-Besuche, Feedback gesamt, Drive-Thru-Mails, Ohne Feedback | — | ❌ manuell (siehe unten, warum) |
 | Ziel-Fortschritt (YouTube-Umsatz pro Monat) | aus der Einnahmen-Schätzung | ✅ sobald es die 28-Tage-Schätzung gibt (Mitte Januar 2027), bis dahin von Hand |
-| Ziele aus Rohzahlen: Lots im Shop, Minifiguren-Lots, Bricklink-Jahresumsatz (nur im Zielplan) | Bricklink API | ✅ automatisch, siehe Abschnitt "Ziele für das nächste Jahr (Zielplan)" |
+| Ziele aus Rohzahlen: Lots im Shop, Minifiguren (Stück), Bricklink-Jahresumsatz (nur im Zielplan) | Bricklink API | ✅ automatisch, siehe Abschnitt "Ziele für das nächste Jahr (Zielplan)" |
 | Nächste Video-Idee | — | eigene Notiz, ✅ Cloud-Sync über Sync-Button (siehe unten) |
 | Nächste Prüfung/Abgabe (Studium) | — | eigene Notiz, ✅ Cloud-Sync über Sync-Button (siehe unten) |
 | Tages-To-Do | — | eigene Notiz, ✅ Cloud-Sync über Sync-Button (siehe unten) |
@@ -444,8 +444,8 @@ optional `note` und `source`). Bis zum Stichtag ändert sich im Dashboard nichts
   neue Ziele starten mit dem Wert aus dem Plan. Ein fehlerhafter Plan (kein `from`, Ziel ohne Zielwert oder Frist, doppelte `id` ...) wird nicht übernommen: der Sync meldet es im Log
   (`[zielplan] ...`), alles bleibt wie es ist.
 - **Stände bleiben frisch:** `refreshGoalValues` (ebenfalls `goalplan.mjs`, bei jedem Lauf nach den Abrufen) rechnet die Stände aus den Rohzahlen nach, auch für die Ziele im Plan, damit sie
-  am Stichtag schon stimmen. `bricklink-lots` = Lots im Shop (sichtbar plus Stockroom: `bricklinkInventory.lots + stockroomLots`), `bricklink-minifig-lots` = Minifiguren-Lots (`bricklinkInventory.minifigLots`,
-  neu, zählt alle Lots mit Menge über 0), `bricklink-umsatz` = Bestellsumme des Jahres der Frist (`bricklinkRevenue.yearTotals`, neu: Summe je Kalenderjahr für das Vorjahr und das laufende Jahr,
+  am Stichtag schon stimmen. `bricklink-lots` = Lots im Shop (sichtbar plus Stockroom: `bricklinkInventory.lots + stockroomLots`), `bricklink-minifigs` = Minifiguren in Stück (`bricklinkInventory.minifigs`,
+  Summe der Mengen aller Minifiguren-Lots, auch Stockroom), `bricklink-umsatz` = Bestellsumme des Jahres der Frist (`bricklinkRevenue.yearTotals`, neu: Summe je Kalenderjahr für das Vorjahr und das laufende Jahr,
   Stornierte nicht). Abos, Videos und Teile kommen weiter von den Fetchern (`youtube.mjs` zählt Longform-Videos je Jahr über die `id` `<kanal>-longform-<Jahr>`, `bricklink.mjs` die Teile in
   `bricklink-parts`), Gym zählt die Seite selbst.
 - **Gewohnheiten als Quelle:** Ein Ziel mit `"source": "habit:<id>"` (z.B. `habit:gym`) zählt live aus dem Habit-Tracker: jeder abgehakte Tag im Jahr der Frist ist ein Besuch, auch die vom Training

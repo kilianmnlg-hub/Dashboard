@@ -46,7 +46,7 @@ export function summarizeInventory(lots, { now = new Date(), currency = "EUR", p
     checkedAt: now.toISOString(),
     currency: currency || "EUR",
     lots: 0, parts: 0, value: 0,
-    minifigLots: 0,
+    minifigLots: 0, minifigs: 0,
     newLots: 0, usedLots: 0,
     stockroomLots: 0, stockroomParts: 0,
     newLots30: 0,
@@ -69,7 +69,7 @@ export function summarizeInventory(lots, { now = new Date(), currency = "EUR", p
     // Die Teile je Woche zählen alle Lots (auch Stockroom): so passen sie zur Gesamtzahl der Teile, die das Jahresziel misst
     if (wk !== null && wk in partsByWeek) partsByWeek[wk] += qty;
     // Minifiguren-Lots (fuers Jahresziel, wie die Gesamtzahl der Lots mit den Stockroom-Lots): zaehlen alle Lots vom Typ MINIFIG
-    if (String((lot.item && lot.item.type) || "").toUpperCase() === "MINIFIG") out.minifigLots += 1;
+    if (String((lot.item && lot.item.type) || "").toUpperCase() === "MINIFIG") { out.minifigLots += 1; out.minifigs += qty; }
     if (lot.is_stock_room === true || lot.is_stock_room === "true") {
       out.stockroomLots += 1;
       out.stockroomParts += qty;

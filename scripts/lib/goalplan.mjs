@@ -79,9 +79,10 @@ export const GOAL_SOURCES = {
     const i = d.bricklinkInventory;
     return i && isNum(i.lots) ? i.lots + (isNum(i.stockroomLots) ? i.stockroomLots : 0) : null;
   },
-  "bricklink-minifig-lots": (g, d) => {
+  // Minifiguren als Stueckzahl (nicht Lots), inklusive Stockroom
+  "bricklink-minifigs": (g, d) => {
     const i = d.bricklinkInventory;
-    return i && isNum(i.minifigLots) ? i.minifigLots : null;
+    return i && isNum(i.minifigs) ? i.minifigs : null;
   },
   // Umsatz aller Bestellungen des Jahres der Frist (bricklinkRevenue.yearTotals, siehe scripts/fetchers/bricklink.mjs); ohne Bestellung im Jahr 0
   "bricklink-umsatz": (g, d) => {
